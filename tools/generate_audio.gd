@@ -90,10 +90,12 @@ func _make_slide() -> PackedFloat32Array:
 
 
 func _make_dash() -> PackedFloat32Array:
-	var out := _new_track(0.18)
-	# Serra trocada por triangular para tirar o chiado áspero do dash.
-	_add_tone(out, 0.0, 0.15, 900.0, 170.0, 0.26, "triangle", 7.0)
-	_add_noise(out, 0.0, 0.15, 0.22, 12.0, 0.25)
+	var out := _new_track(0.22)
+	# Varredura grave e macia (seno + triangular discreto) com ruído bem
+	# filtrado apenas para dar textura de "whoosh", sem chiado áspero.
+	_add_tone(out, 0.0, 0.2, 640.0, 150.0, 0.5, "sine", 5.0, 0.012, 0.05)
+	_add_tone(out, 0.0, 0.16, 640.0, 150.0, 0.1, "triangle", 6.0, 0.01, 0.04)
+	_add_noise(out, 0.0, 0.18, 0.1, 7.0, 0.08)
 	return out
 
 
@@ -113,9 +115,11 @@ func _make_hit() -> PackedFloat32Array:
 
 
 func _make_near_miss() -> PackedFloat32Array:
-	var out := _new_track(0.22)
-	_add_noise(out, 0.0, 0.18, 0.3, 7.0, 0.1)
-	_add_tone(out, 0.0, 0.16, 520.0, 1250.0, 0.24, "sine", 6.0)
+	var out := _new_track(0.24)
+	# Subida mais grave e suave, com ataque/release arredondados e ruído leve.
+	_add_noise(out, 0.0, 0.14, 0.1, 7.0, 0.08)
+	_add_tone(out, 0.0, 0.2, 480.0, 760.0, 0.45, "sine", 5.0, 0.012, 0.06)
+	_add_tone(out, 0.0, 0.16, 480.0, 760.0, 0.1, "sine", 6.0, 0.012, 0.04)
 	return out
 
 
@@ -133,10 +137,11 @@ func _make_new_record() -> PackedFloat32Array:
 
 
 func _make_click() -> PackedFloat32Array:
-	var out := _new_track(0.08)
-	# Clique mais suave: seno + triangular em vez de onda quadrada.
-	_add_tone(out, 0.0, 0.06, 950.0, 700.0, 0.3, "sine", 18.0)
-	_add_tone(out, 0.0, 0.06, 950.0, 700.0, 0.12, "triangle", 18.0)
+	var out := _new_track(0.09)
+	# Clique curto e grave, quase senoidal, com ataque/release suaves para não
+	# soar como um estalo estridente no menu.
+	_add_tone(out, 0.0, 0.075, 620.0, 460.0, 0.5, "sine", 22.0, 0.006, 0.03)
+	_add_tone(out, 0.0, 0.06, 620.0, 460.0, 0.08, "triangle", 24.0, 0.006, 0.02)
 	return out
 
 
