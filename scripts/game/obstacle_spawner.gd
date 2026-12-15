@@ -52,13 +52,11 @@ const SPECIAL_CHANCE_MAX := 1.0
 ## para dois pulos normais, por isso o dash-cancel é obrigatório.
 const COMPANION_GAP_MIN := 0.82
 const COMPANION_GAP_MAX := 0.9
-const COMPANION_TYPES: Array[String] = ["rock_a", "rock_b", "shooter"]
 ## Sequência de reação: depois do obstáculo principal surge um obstáculo do
 ## lado oposto — de cima (pendurado) se o principal for do chão, ou do chão se
 ## o principal for pendurado.
 const SEQUENCE_GAP_MIN := 0.6
 const SEQUENCE_GAP_MAX := 0.68
-const SEQUENCE_GROUND_TYPES: Array[String] = ["rock_a", "rock_b", "shooter", "tank_drive", "tank_wave"]
 
 const UNLOCK_SHOOTER := 60
 const UNLOCK_HANGING := 160
@@ -69,12 +67,12 @@ const FIRST_SPAWN_DELAY := 1.6
 const SPAWN_MARGIN := 160.0
 
 const BASE_WEIGHTS := {
-	"rock_a": 3.0,
-	"rock_b": 3.0,
-	"shooter": 2.2,
-	"hanging": 2.4,
-	"tank_drive": 1.5,
-	"tank_wave": 1.1,
+	ObstacleTypes.ROCK_A: 3.0,
+	ObstacleTypes.ROCK_B: 3.0,
+	ObstacleTypes.SHOOTER: 2.2,
+	ObstacleTypes.HANGING: 2.4,
+	ObstacleTypes.TANK_DRIVE: 1.5,
+	ObstacleTypes.TANK_WAVE: 1.1,
 }
 
 @export var obstacle_scene: PackedScene
@@ -85,7 +83,7 @@ var elapsed: float = 0.0
 var distance: float = 0.0
 var current_speed: float = BASE_SPEED
 
-var _ground_y: float = GameConfig.VIEW_HEIGHT - GameConfig.GROUND_BOTTOM_MARGIN
+var _ground_y: float = GameConfig.ground_y_for(GameConfig.VIEW_HEIGHT)
 var _spawn_x: float = GameConfig.VIEW_WIDTH + SPAWN_MARGIN
 var _spawn_timer: float = 0.0
 var _spawn_count: int = 0
@@ -217,10 +215,10 @@ func _spawn_obstacle() -> float:
 
 	# Obstáculo duplo no chão: só em ondas do chão (mantém as ondas de cima
 	# limpas) e espaçado para exigir pulo + dash-cancel + pulo.
-	if main_type != "hanging":
+	if main_type != ObstacleTypes.HANGING:
 		var companion_chance := get_companion_chance()
 		if companion_chance > 0.0 and _rng.randf() < companion_chance:
-			var companion_type: String = COMPANION_TYPES[_rng.randi_range(0, COMPANION_TYPES.size() - 1)]
+			var companion_type: String = ObstacleTypes.COMPANION_TYPES[_rng.randi_range(0, ObstacleTypes.COMPANION_TYPES.size() - 1)]
 			var companion_gap := _rng.randf_range(COMPANION_GAP_MIN, COMPANION_GAP_MAX)
 			_create_obstacle(companion_type, _spawn_x + companion_gap * current_speed)
 			extra_delay = companion_gap
@@ -231,10 +229,10 @@ func _spawn_obstacle() -> float:
 	if not has_companion and sequence_chance > 0.0 and _rng.randf() < sequence_chance:
 		var follow_gap := _rng.randf_range(SEQUENCE_GAP_MIN, SEQUENCE_GAP_MAX)
 		var follow_type: String
-		if main_type == "hanging":
-			follow_type = SEQUENCE_GROUND_TYPES[_rng.randi_range(0, SEQUENCE_GROUND_TYPES.size() - 1)]
+		if main_type == ObstacleTypes.HANGING:
+			follow_type = ObstacleTypes.SEQUENCE_GROUND_TYPES[_rng.randi_range(0, ObstacleTypes.SEQUENCE_GROUND_TYPES.size() - 1)]
 		else:
-			follow_type = "hanging"
+			follow_type = ObstacleTypes.HANGING
 		_create_obstacle(follow_type, _spawn_x + follow_gap * current_speed)
 		extra_delay = follow_gap
 
@@ -256,20 +254,20 @@ func _create_obstacle(type_id: String, start_x: float) -> Obstacle:
 func _pick_type() -> String:
 	# Os primeiros obstáculos são sempre rochas, para apresentar o pulo.
 	if _spawn_count == 0:
-		return "rock_a"
+		return ObstacleTypes.ROCK_A
 	if _spawn_count == 1:
-		return "rock_b"
+		return ObstacleTypes.ROCK_B
 
 	var score := get_score()
-	var pool: Array[String] = ["rock_a", "rock_b"]
+	var pool: Array[String] = [ObstacleTypes.ROCK_A, ObstacleTypes.ROCK_B]
 	if score >= UNLOCK_SHOOTER:
-		pool.append("shooter")
+		pool.append(ObstacleTypes.SHOOTER)
 	if score >= UNLOCK_HANGING:
-		pool.append("hanging")
+		pool.append(ObstacleTypes.HANGING)
 	if score >= UNLOCK_TANK:
-		pool.append("tank_drive")
+		pool.append(ObstacleTypes.TANK_DRIVE)
 	if score >= UNLOCK_TANK_WAVE:
-		pool.append("tank_wave")
+		pool.append(ObstacleTypes.TANK_WAVE)
 
 	var total_weight := 0.0
 	for type_id in pool:
@@ -280,7 +278,7 @@ func _pick_type() -> String:
 		roll -= BASE_WEIGHTS[type_id]
 		if roll <= 0.0:
 			return type_id
-	return "rock_a"
+	return ObstacleTypes.ROCK_A
 
 
 func _next_interval() -> float:

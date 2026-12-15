@@ -29,7 +29,8 @@ O desenvolvimento foi dividido em etapas pequenas, priorizando um núcleo jogáv
 - [x] Sistema de colisão justo (hitboxes ajustadas).
 - [x] Pontuação por distância e recorde salvo localmente.
 - [x] Tela de Game Over com reinício e retorno ao menu.
-- [x] Testes de fumaça headless (182 verificações) e teste de estresse de 10 min simulados.
+- [x] Testes de fumaça headless (200 verificações) e teste de estresse de 10 min simulados.
+- [x] Auditoria de clean code e arquitetura (ver `docs/auditoria-arquitetura.md`).
 - [x] Validação visual em 1280×720 (menu, gameplay, pulo, escorregão, Game Over e todos os obstáculos).
 
 ## Etapa 3 — Polimento de gameplay e apresentação (próxima)

@@ -15,6 +15,7 @@ var _measured_jump_apex: float = 0.0
 func _ready() -> void:
 	await get_tree().process_frame
 	_test_save_data()
+	_test_swipe_detector()
 	await _test_player()
 	await _test_obstacles()
 	await _test_background()
@@ -126,6 +127,43 @@ func _test_save_data() -> void:
 	SaveData.high_score = original_score
 	_remove_file(SAVE_TEST_PATH)
 	_remove_file(SAVE_TEST_PATH + ".tmp")
+
+
+func _test_swipe_detector() -> void:
+	print("SwipeDetector")
+	var swipe := SwipeDetector.new()
+	_check(not swipe.is_active(), "começa inativo")
+	_check(swipe.begin(Vector2(100.0, 300.0), 0), "aceita o primeiro ponteiro")
+	_check(swipe.tracks(0) and not swipe.tracks(1), "acompanha apenas o ponteiro ativo")
+	_check(not swipe.begin(Vector2(200.0, 300.0), 1), "ignora segundo ponteiro enquanto há toque ativo")
+	_check(swipe.update(Vector2(100.0, 260.0)) == SwipeDetector.Action.NONE, "movimento abaixo do limiar não dispara ação")
+	_check(swipe.update(Vector2(100.0, 250.0)) == SwipeDetector.Action.JUMP, "swipe para cima vira pulo")
+	_check(swipe.update(Vector2(100.0, 100.0)) == SwipeDetector.Action.NONE, "cada toque gera no máximo uma ação")
+	_check(
+		swipe.end(Vector2(100.0, 100.0)) == SwipeDetector.Action.NONE and not swipe.is_active(),
+		"soltar após ação apenas limpa o estado"
+	)
+
+	# Dispositivos que entregam só o toque completo, sem eventos de drag.
+	swipe.begin(Vector2(300.0, 300.0), 1)
+	_check(swipe.end(Vector2(300.0, 360.0)) == SwipeDetector.Action.SLIDE, "soltar o toque após arrasto para baixo vira escorregão")
+	_check(not swipe.is_active(), "estado limpo após soltar")
+	swipe.begin(Vector2(300.0, 300.0), 1)
+	_check(swipe.end(Vector2(300.0, 320.0)) == SwipeDetector.Action.NONE, "toque curto sem drag não dispara ação")
+	_check(not swipe.is_active(), "toque curto limpa o estado")
+
+	# Swipe horizontal consome o gesto sem ação.
+	swipe.begin(Vector2(300.0, 300.0), 2)
+	_check(swipe.update(Vector2(360.0, 300.0)) == SwipeDetector.Action.NONE, "swipe horizontal não dispara ação")
+	_check(swipe.update(Vector2(300.0, 200.0)) == SwipeDetector.Action.NONE, "gesto horizontal consumido não dispara ação depois")
+	swipe.cancel()
+	_check(not swipe.is_active(), "cancel limpa o estado")
+
+	# Mouse usa um ID reservado.
+	_check(swipe.begin(Vector2(10.0, 10.0), SwipeDetector.MOUSE_POINTER_ID), "aceita ponteiro de mouse")
+	_check(swipe.tracks(SwipeDetector.MOUSE_POINTER_ID), "rastreia ponteiro de mouse")
+	_check(swipe.update(Vector2(10.0, 60.0)) == SwipeDetector.Action.SLIDE, "swipe de mouse para baixo vira escorregão")
+	swipe.cancel()
 
 
 func _test_player() -> void:
@@ -241,10 +279,9 @@ func _test_obstacles() -> void:
 	var world := Node2D.new()
 	add_child(world)
 	var obstacle_scene: PackedScene = preload("res://scenes/prefabs/obstacle.tscn")
-	var types := ["rock_a", "rock_b", "shooter", "hanging", "tank_drive", "tank_wave"]
 	var boxes := {}
 
-	for type_id in types:
+	for type_id in ObstacleTypes.ALL_TYPES:
 		var obstacle: Obstacle = obstacle_scene.instantiate()
 		world.add_child(obstacle)
 		obstacle.setup(type_id, 602.0, 900.0, 100.0)
@@ -330,10 +367,10 @@ func _test_background() -> void:
 	var foreground_factor := 0.0
 	var gameplay_factor := 0.0
 	for layer in background._layers:
-		if layer["name"] == "foreground":
-			foreground_factor = layer["factor"]
-		elif layer["name"] == "ground":
-			gameplay_factor = layer["factor"]
+		if layer.name == "foreground":
+			foreground_factor = layer.factor
+		elif layer.name == "ground":
+			gameplay_factor = layer.factor
 	_check(foreground_factor > gameplay_factor, "árvores do primeiro plano se movem mais rápido que os obstáculos")
 	_check(
 		foreground_factor - gameplay_factor >= 0.8,
@@ -341,14 +378,13 @@ func _test_background() -> void:
 	)
 	var previous_max_z := -100000
 	for layer in background._layers:
-		var sprites: Array = layer["sprites"]
-		_check(sprites.size() >= 2, "camada %s tem cópias para cobrir a tela" % layer["name"])
+		_check(layer.sprites.size() >= 2, "camada %s tem cópias para cobrir a tela" % layer.name)
 		var min_z := 100000
 		var max_z := -100000
-		for sprite in sprites:
+		for sprite in layer.sprites:
 			min_z = mini(min_z, sprite.z_index)
 			max_z = maxi(max_z, sprite.z_index)
-		_check(min_z > previous_max_z, "camada %s não é sobreposta pelas camadas de trás" % layer["name"])
+		_check(min_z > previous_max_z, "camada %s não é sobreposta pelas camadas de trás" % layer.name)
 		previous_max_z = max_z
 
 	# Com o cenário rolado, as cópias continuam respeitando a ordem das camadas.
@@ -357,10 +393,9 @@ func _test_background() -> void:
 	previous_max_z = -100000
 	var order_ok := true
 	for layer in background._layers:
-		var sprites: Array = layer["sprites"]
 		var min_z := 100000
 		var max_z := -100000
-		for sprite in sprites:
+		for sprite in layer.sprites:
 			min_z = mini(min_z, sprite.z_index)
 			max_z = maxi(max_z, sprite.z_index)
 		if min_z <= previous_max_z:
@@ -631,14 +666,14 @@ func _test_spawner() -> void:
 			if gap >= overtime_spawner.COMPANION_GAP_MIN - 0.001 and gap <= overtime_spawner.COMPANION_GAP_MAX + 0.001:
 				companions += 1
 				has_companion = true
-				if not overtime_spawner.COMPANION_TYPES.has(extra.type_id) or main.type_id == "hanging":
+				if not ObstacleTypes.COMPANION_TYPES.has(extra.type_id) or main.type_id == ObstacleTypes.HANGING:
 					composition_ok = false
 			elif gap >= overtime_spawner.SEQUENCE_GAP_MIN - 0.001 and gap <= overtime_spawner.SEQUENCE_GAP_MAX + 0.001:
 				has_sequence = true
 				sequences += 1
 				var expected_type_ok: bool
 				if main.type_id == "hanging":
-					expected_type_ok = overtime_spawner.SEQUENCE_GROUND_TYPES.has(extra.type_id)
+					expected_type_ok = ObstacleTypes.SEQUENCE_GROUND_TYPES.has(extra.type_id)
 				else:
 					expected_type_ok = extra.type_id == "hanging"
 				if not expected_type_ok:
@@ -742,9 +777,9 @@ func _test_game_integration() -> void:
 
 	# Perda de foco no meio de um toque não pode deixar o estado preso.
 	game._begin_pointer(Vector2(400.0, 300.0), 3)
-	_check(game._pointer_down, "toque é registrado")
+	_check(game._swipe.is_active(), "toque é registrado")
 	game._notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
-	_check(not game._pointer_down and game._pointer_index == game.NO_POINTER_INDEX, "perda de foco limpa o estado do toque")
+	_check(not game._swipe.is_active(), "perda de foco limpa o estado do toque")
 
 	# Simula distância e posiciona uma rocha sobre o jogador.
 	game.spawner.distance = 500.0

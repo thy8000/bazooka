@@ -28,7 +28,7 @@ const JUMP_APEX_MAX_VY := 160.0
 @onready var standing_shape: CollisionShape2D = $StandingShape
 @onready var sliding_shape: CollisionShape2D = $SlidingShape
 
-var ground_y: float = GameConfig.VIEW_HEIGHT - GameConfig.GROUND_BOTTOM_MARGIN
+var ground_y: float = GameConfig.ground_y_for(GameConfig.VIEW_HEIGHT)
 var is_grounded: bool = true
 var is_sliding: bool = false
 var controls_enabled: bool = true

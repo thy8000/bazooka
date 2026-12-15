@@ -4,14 +4,6 @@ extends Node2D
 
 enum State { PLAYING, GAME_OVER }
 
-const PLAYER_X_RATIO := 0.16
-const PLAYER_X_MIN := 150.0
-const PLAYER_X_MAX := 260.0
-const SWIPE_MIN_DISTANCE := 45.0
-
-const MOUSE_POINTER_INDEX := -2
-const NO_POINTER_INDEX := -1
-
 @onready var background: ScrollingBackground = $Background
 @onready var obstacles_root: Node2D = $Obstacles
 @onready var spawner: ObstacleSpawner = $Spawner
@@ -22,11 +14,8 @@ const NO_POINTER_INDEX := -1
 var state: State = State.PLAYING
 var score: int = 0
 
-var _ground_y: float = GameConfig.VIEW_HEIGHT - GameConfig.GROUND_BOTTOM_MARGIN
-var _pointer_down: bool = false
-var _pointer_index: int = NO_POINTER_INDEX
-var _pointer_start: Vector2 = Vector2.ZERO
-var _pointer_consumed: bool = false
+var _ground_y: float = GameConfig.ground_y_for(GameConfig.VIEW_HEIGHT)
+var _swipe := SwipeDetector.new()
 var _leaving: bool = false
 
 
@@ -64,17 +53,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			_begin_pointer(event.position, event.index)
-		elif event.index == _pointer_index:
+		elif _swipe.tracks(event.index):
 			_end_pointer(event.position)
 	elif event is InputEventScreenDrag:
-		if event.index == _pointer_index:
+		if _swipe.tracks(event.index):
 			_update_pointer(event.position)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
-			_begin_pointer(event.position, MOUSE_POINTER_INDEX)
-		elif _pointer_index == MOUSE_POINTER_INDEX:
+			_begin_pointer(event.position, SwipeDetector.MOUSE_POINTER_ID)
+		elif _swipe.tracks(SwipeDetector.MOUSE_POINTER_ID):
 			_end_pointer(event.position)
-	elif event is InputEventMouseMotion and _pointer_index == MOUSE_POINTER_INDEX:
+	elif event is InputEventMouseMotion and _swipe.tracks(SwipeDetector.MOUSE_POINTER_ID):
 		_update_pointer(event.position)
 
 
@@ -93,40 +82,27 @@ func _handle_key(keycode: Key) -> void:
 
 
 func _begin_pointer(position: Vector2, index: int) -> void:
-	if _pointer_down:
-		return
-	_pointer_down = true
-	_pointer_index = index
-	_pointer_start = position
-	_pointer_consumed = false
+	_swipe.begin(position, index)
 
 
 func _update_pointer(position: Vector2) -> void:
-	if not _pointer_down or _pointer_consumed or state != State.PLAYING:
+	if state != State.PLAYING:
 		return
-	var delta := position - _pointer_start
-	if delta.length() < SWIPE_MIN_DISTANCE:
-		return
-	_pointer_consumed = true
-	if absf(delta.y) >= absf(delta.x):
-		if delta.y < 0.0:
-			player.jump()
-		else:
-			player.slide()
+	_apply_swipe_action(_swipe.update(position))
 
 
 func _end_pointer(position: Vector2) -> void:
-	if not _pointer_down:
-		return
-	# Alguns dispositivos podem entregar o toque completo sem eventos de drag.
-	if not _pointer_consumed and state == State.PLAYING:
-		var delta := position - _pointer_start
-		if delta.length() >= SWIPE_MIN_DISTANCE and absf(delta.y) >= absf(delta.x):
-			if delta.y < 0.0:
-				player.jump()
-			else:
-				player.slide()
-	_reset_pointer()
+	var action := _swipe.end(position)
+	if state == State.PLAYING:
+		_apply_swipe_action(action)
+
+
+func _apply_swipe_action(action: SwipeDetector.Action) -> void:
+	match action:
+		SwipeDetector.Action.JUMP:
+			player.jump()
+		SwipeDetector.Action.SLIDE:
+			player.slide()
 
 
 func _on_obstacle_spawned(obstacle: Obstacle) -> void:
@@ -164,16 +140,14 @@ func _on_menu_requested() -> void:
 	if _leaving:
 		return
 	_leaving = true
-	var err := get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+	var err := get_tree().change_scene_to_file(GameConfig.SCENE_MAIN_MENU)
 	if err != OK:
 		_leaving = false
 		push_error("Não foi possível abrir o menu principal (erro %d)." % err)
 
 
 func _reset_pointer() -> void:
-	_pointer_down = false
-	_pointer_index = NO_POINTER_INDEX
-	_pointer_consumed = false
+	_swipe.cancel()
 
 
 func _notification(what: int) -> void:
@@ -189,7 +163,7 @@ func _on_viewport_resized() -> void:
 
 func _update_layout() -> void:
 	var view_size := get_viewport().get_visible_rect().size
-	_ground_y = view_size.y - GameConfig.GROUND_BOTTOM_MARGIN
+	_ground_y = GameConfig.ground_y_for(view_size.y)
 
 	if player != null:
 		player.position.x = _player_x(view_size.x)
@@ -209,4 +183,4 @@ func _view_width() -> float:
 
 
 func _player_x(view_width: float) -> float:
-	return clampf(view_width * PLAYER_X_RATIO, PLAYER_X_MIN, PLAYER_X_MAX)
+	return GameConfig.player_x_for(view_width)

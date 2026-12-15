@@ -36,7 +36,9 @@ Toda a lógica de layout usa o tamanho real do viewport (`get_visible_rect().siz
 | Arquivo | Responsabilidade |
 |---------|------------------|
 | `scenes/main_menu.tscn` + `scripts/ui/main_menu.gd` | Menu com cenário em paralaxe, personagem correndo, recorde e botão de início. |
-| `scenes/game.tscn` + `scripts/game/game.gd` | Orquestra a partida: layout responsivo, teclado/swipe, pontuação, Game Over e transições de cena. |
+| `scenes/game.tscn` + `scripts/game/game.gd` | Orquestra a partida: layout responsivo, teclado, pontuação, Game Over e transições de cena (gestos delegados ao `SwipeDetector`). |
+| `scripts/input/swipe_detector.gd` | Reconhecedor puro de swipe (toque/mouse), sem dependência de cena; testável isoladamente. |
+| `scripts/core/obstacle_types.gd` | Identificadores canônicos dos tipos de obstáculo e agrupamentos (duplos, sequências do chão, todos). |
 | `scenes/prefabs/player.tscn` + `scripts/player/player.gd` | `CharacterBody2D` com máquina de estados simples (correndo, no ar, escorregando). |
 | `scenes/prefabs/obstacle.tscn` + `scripts/game/obstacle.gd` | Um único prefab `Area2D` configurado por `setup()` para todos os tipos de obstáculo. |
 | `scripts/game/obstacle_spawner.gd` | Velocidade progressiva, pontuação por distância, desbloqueio e pesos dos obstáculos, intervalos aleatórios. |
@@ -44,7 +46,9 @@ Toda a lógica de layout usa o tamanho real do viewport (`get_visible_rect().siz
 | `scenes/ui/hud.tscn` + `scripts/ui/hud.gd` | Pontuação e recorde durante a partida. |
 | `scenes/ui/game_over.tscn` + `scripts/ui/game_over.gd` | Painel de fim de jogo com pontuação, recorde, "Novo recorde!" e botões. |
 | `scripts/autoload/save_data.gd` | Carrega/salva o recorde com `ConfigFile` em `user://save.cfg`. |
-| `scripts/core/game_config.gd` | Constantes de layout e paleta de cores compartilhadas. |
+| `scripts/core/game_config.gd` | Constantes centralizadas de layout, cenas, cor do céu e helpers (`ground_y_for`, `player_x_for`). |
+
+A regra de layout fica centralizada em `GameConfig`: `ground_y_for(view_height)` calcula a linha do chão e `player_x_for(view_width)` posiciona o jogador/menu; os caminhos das cenas principais também ficam em `GameConfig`. Nenhum script repete a fórmula `altura - margem` nem os números `0.16/150/260`.
 
 ### Por que um único prefab de obstáculo?
 
@@ -67,12 +71,13 @@ As hitboxes são propositalmente um pouco menores que os sprites para dar sensa�
 
 ### Entrada (swipe e teclado)
 
-O tratamento fica em `game.gd`, fora do jogador, para manter o personagem independente da plataforma:
+A leitura dos eventos e a tradução em ação ficam em `game.gd`, fora do jogador, para manter o personagem independente da plataforma. A detecção do gesto em si fica em `scripts/input/swipe_detector.gd` (`SwipeDetector`), uma classe pura sem dependência de cena:
 
 - `InputEventScreenTouch` / `InputEventScreenDrag` para toque real (mobile).
 - `InputEventMouseButton` / `InputEventMouseMotion` para testar com mouse no desktop.
 - Teclas: `Espaço`/`W`/`↑` pulam; `S`/`↓` escorregam; `R` reinicia e `Esc` volta ao menu no Game Over.
-- Um gesto só dispara ação quando o deslocamento vertical passa de `45 px` lógicos e é maior que o horizontal; cada toque executa no máximo uma ação.
+- Um gesto só dispara ação quando o deslocamento vertical passa de `45 px` lógicos e é maior que o horizontal; cada toque executa no máximo uma ação e um swipe horizontal é consumido sem ação.
+- `SwipeDetector` mantém um único ponteiro ativo, resolve o gesto também no evento de soltura (dispositivos sem drag) e pode ser cancelado em perda de foco/colisão.
 - Eventos de UI (botões) são consumidos antes de chegar a `_unhandled_input`, então cliques em botões não disparam pulo/escorregão.
 
 ### Cenário e paralaxe
@@ -81,7 +86,8 @@ O tratamento fica em `game.gd`, fora do jogador, para manter o personagem indepe
 
 - `CanvasLayer` em `layer = -10` para céu, montanhas, meio-fundo, plantas e chão (atrás do jogador/obstáculos).
 - `CanvasLayer` em `layer = 5` para a vegetação em primeiro plano (à frente do gameplay e atrás da UI, que usa `layer = 10`).
-- Cada camada é um `Sprite2D` repetido horizontalmente. A arte original tem `2044 px` de largura e é tileável de ponta a ponta (verificado pixel a pixel); o script posiciona cópias suficientes para cobrir a largura do viewport.
+- Cada camada é um `BackgroundLayer` (classe interna tipada com campos nomeados, em vez de `Dictionary` de chaves mágicas): nome, textura, fator de paralaxe, `follows_ground`, deslocamento vertical, `CanvasLayer`, largura do tile, offset, `y`, `z_index` base e a lista tipada de `Sprite2D`s.
+- Cada camada é desenhada como `Sprite2D` repetido horizontalmente. A arte original tem `2044 px` de largura e é tileável de ponta a ponta (verificado pixel a pixel); o script posiciona cópias suficientes para cobrir a largura do viewport.
 - Cada camada recebe uma faixa própria de `z_index` (`base_z = índice * 10`, mais o índice da cópia). Sem isso, as cópias extras de camadas de trás poderiam ser desenhadas por cima das camadas da frente quando entrassem na tela.
 - A rolagem usa `fposmod` para dar a volta sem emenda.
 - As camadas também têm fatores de paralaxe próprios. O primeiro plano usa `1.9` (antes era `1.28`), então as árvores atravessam a tela quase duas vezes mais rápido que os obstáculos e não escondem os inimigos por muito tempo. Fatores de paralaxe: céu `0.04`, montanhas `0.12`, meio-fundo `0.25`, plantas `0.42`, chão `1.0` e primeiro plano `1.9`.
@@ -123,9 +129,10 @@ Além da velocidade, a partir de `90 s` (`OVERTIME_START`):
 
 ### Testes
 
-`tests/smoke_test.gd` é uma cena headless que valida 182 verificações:
+`tests/smoke_test.gd` é uma cena headless que valida 200 verificações:
 
 - `SaveData`: novo recorde, empate/valor menor, persistência e recarga, rejeição de negativo, limite de sanidade, escrita atômica sem `.tmp` residual e tratamento de saves com tipo inválido, `NaN`, infinito, valor gigante e arquivo corrompido.
+- `SwipeDetector`: estado inativo/ativo, um ponteiro por vez, limiar mínimo, direção vertical/horizontal, uma ação por toque, soltura sem drag, cancelamento e ID de mouse.
 - `Player`: pulo, bloqueio de pulo duplo, altura mínima, pouso, escorregão e troca de hitbox, queda acelerada, teto do dash aéreo repetido, preservação da altura ao mudar a linha do chão, `freeze()`.
 - `Obstacle`: tipos, visuais, animações, geometria que garante que escorregar passa sob o pendurado, ficar em pé colide, o pulo cobre os tanques e a hitbox da corda derruba o jogador (teste funcional de colisão só com a corda).
 - `ScrollingBackground`: 6 camadas, primeiro plano mais rápido que o gameplay e ordem de `z_index` preservada mesmo com cópias extras na tela e após rolagem.

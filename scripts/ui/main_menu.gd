@@ -23,16 +23,14 @@ func _ready() -> void:
 
 func _layout() -> void:
 	var view_size := get_viewport().get_visible_rect().size
-	var ground_y := view_size.y - GameConfig.GROUND_BOTTOM_MARGIN
-	var runner_x := clampf(view_size.x * 0.16, 150.0, 260.0)
-	runner.position = Vector2(runner_x, ground_y)
+	runner.position = Vector2(GameConfig.player_x_for(view_size.x), GameConfig.ground_y_for(view_size.y))
 
 
 func _on_start_pressed() -> void:
 	if _starting:
 		return
 	_starting = true
-	var err := get_tree().change_scene_to_file("res://scenes/game.tscn")
+	var err := get_tree().change_scene_to_file(GameConfig.SCENE_GAME)
 	if err != OK:
 		_starting = false
 		push_error("Não foi possível abrir a cena de jogo (erro %d)." % err)

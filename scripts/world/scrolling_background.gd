@@ -6,6 +6,43 @@ extends Node2D
 ## emenda de 2044 px). As camadas traseiras ficam em um CanvasLayer atrás do
 ## gameplay e a vegetação de primeiro plano em um CanvasLayer à frente.
 
+
+## Estado de uma camada de paralaxe (em vez de um Dictionary de chaves
+## mágicas): campos tipados deixam o código mais legível e seguro.
+class BackgroundLayer:
+	extends RefCounted
+
+	var name: String
+	var texture: Texture2D
+	var factor: float
+	var follows_ground: bool
+	var offset_y: float
+	var canvas: CanvasLayer
+	var tile_width: float
+	var offset: float = 0.0
+	var y: float = 0.0
+	var base_z: int
+	var sprites: Array[Sprite2D] = []
+
+	func _init(
+		layer_name: String,
+		layer_texture: Texture2D,
+		parallax_factor: float,
+		anchor_to_ground: bool,
+		vertical_offset: float,
+		layer_canvas: CanvasLayer,
+		z_base: int
+	) -> void:
+		name = layer_name
+		texture = layer_texture
+		factor = parallax_factor
+		follows_ground = anchor_to_ground
+		offset_y = vertical_offset
+		canvas = layer_canvas
+		tile_width = float(layer_texture.get_width())
+		base_z = z_base
+
+
 @export var sky_texture: Texture2D
 @export var mountains_texture: Texture2D
 @export var midground_texture: Texture2D
@@ -22,12 +59,12 @@ extends Node2D
 ## escondam os obstáculos por muito tempo.
 const FOREGROUND_PARALLAX_FACTOR := 1.9
 
-var ground_y: float = GameConfig.VIEW_HEIGHT - GameConfig.GROUND_BOTTOM_MARGIN
+var ground_y: float = GameConfig.ground_y_for(GameConfig.VIEW_HEIGHT)
 
 var _back_canvas: CanvasLayer
 var _front_canvas: CanvasLayer
 var _sky_backdrop: ColorRect
-var _layers: Array[Dictionary] = []
+var _layers: Array[BackgroundLayer] = []
 
 
 func _ready() -> void:
@@ -48,12 +85,12 @@ func _ready() -> void:
 	_front_canvas.layer = 5
 	add_child(_front_canvas)
 
-	_add_layer("sky", sky_texture, 0.04, "ground", -600.0, _back_canvas)
-	_add_layer("mountains", mountains_texture, 0.12, "ground", -450.0, _back_canvas)
-	_add_layer("midground", midground_texture, 0.25, "ground", -390.0, _back_canvas)
-	_add_layer("plants", plants_texture, 0.42, "ground", -215.0, _back_canvas)
-	_add_layer("ground", ground_texture, 1.0, "ground", -130.0, _back_canvas)
-	_add_layer("foreground", foreground_texture, FOREGROUND_PARALLAX_FACTOR, "bottom", -723.0, _front_canvas)
+	_add_layer("sky", sky_texture, 0.04, true, -600.0, _back_canvas)
+	_add_layer("mountains", mountains_texture, 0.12, true, -450.0, _back_canvas)
+	_add_layer("midground", midground_texture, 0.25, true, -390.0, _back_canvas)
+	_add_layer("plants", plants_texture, 0.42, true, -215.0, _back_canvas)
+	_add_layer("ground", ground_texture, 1.0, true, -130.0, _back_canvas)
+	_add_layer("foreground", foreground_texture, FOREGROUND_PARALLAX_FACTOR, false, -723.0, _front_canvas)
 
 	get_viewport().size_changed.connect(_layout)
 	_layout()
@@ -71,7 +108,7 @@ func _add_layer(
 	layer_name: String,
 	texture: Texture2D,
 	factor: float,
-	anchor: String,
+	follows_ground: bool,
 	offset_y: float,
 	canvas: CanvasLayer
 ) -> void:
@@ -80,41 +117,34 @@ func _add_layer(
 		return
 	# Cada camada recebe uma faixa própria de z_index para que as cópias
 	# repetidas do tile nunca sejam desenhadas por cima de camadas da frente.
-	var layer := {
-		"name": layer_name,
-		"texture": texture,
-		"factor": factor,
-		"anchor": anchor,
-		"offset_y": offset_y,
-		"canvas": canvas,
-		"tile_width": float(texture.get_width()),
-		"offset": 0.0,
-		"y": 0.0,
-		"base_z": _layers.size() * 10,
-		"sprites": [] as Array[Sprite2D],
-	}
-	_layers.append(layer)
+	_layers.append(BackgroundLayer.new(
+		layer_name,
+		texture,
+		factor,
+		follows_ground,
+		offset_y,
+		canvas,
+		_layers.size() * 10
+	))
 
 
-func _ensure_sprites(layer: Dictionary, view_width: float) -> void:
+func _ensure_sprites(layer: BackgroundLayer, view_width: float) -> void:
 	var needed := int(ceil(view_width / layer.tile_width)) + 1
-	var sprites: Array = layer.sprites
-	var canvas: CanvasLayer = layer.canvas
-	while sprites.size() < needed:
+	while layer.sprites.size() < needed:
 		var sprite := Sprite2D.new()
 		sprite.texture = layer.texture
 		sprite.centered = false
-		sprite.z_index = layer.base_z + sprites.size()
-		canvas.add_child(sprite)
-		sprites.append(sprite)
+		sprite.z_index = layer.base_z + layer.sprites.size()
+		layer.canvas.add_child(sprite)
+		layer.sprites.append(sprite)
 
 
 func _layout() -> void:
 	var view_size := get_viewport().get_visible_rect().size
-	ground_y = view_size.y - GameConfig.GROUND_BOTTOM_MARGIN
+	ground_y = GameConfig.ground_y_for(view_size.y)
 
 	for layer in _layers:
-		if layer.anchor == "ground":
+		if layer.follows_ground:
 			layer.y = ground_y + layer.offset_y
 		else:
 			layer.y = view_size.y + layer.offset_y
@@ -122,8 +152,6 @@ func _layout() -> void:
 		_apply_positions(layer)
 
 
-func _apply_positions(layer: Dictionary) -> void:
-	var sprites: Array = layer.sprites
-	var tile_width: float = layer.tile_width
-	for i in sprites.size():
-		sprites[i].position = Vector2(-layer.offset + i * tile_width, layer.y)
+func _apply_positions(layer: BackgroundLayer) -> void:
+	for i in layer.sprites.size():
+		layer.sprites[i].position = Vector2(-layer.offset + i * layer.tile_width, layer.y)

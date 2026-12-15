@@ -54,7 +54,7 @@ Deslizar para baixo no ar acelera a queda e já inicia o escorregão ao pousar.
 
 ## Testes
 
-Os testes rodam sem interface gráfica. O `smoke_test` cobre salvamento do recorde (incluindo saves inválidos/corrompidos e escrita atômica), movimentação do jogador, limites do dash, geometria dos obstáculos, geração procedural e integração da cena de jogo. O `stress_test` simula 10 minutos de partida para verificar geração/liberação de obstáculos:
+Os testes rodam sem interface gráfica. O `smoke_test` valida 200 verificações e cobre salvamento do recorde (incluindo saves inválidos/corrompidos e escrita atômica), reconhecimento de swipe (`SwipeDetector`), movimentação do jogador, limites do dash, geometria dos obstáculos, geração procedural e integração da cena de jogo. O `stress_test` simula 10 minutos de partida para verificar geração/liberação de obstáculos:
 
 ```bash
 godot --headless --path . res://tests/smoke_test.tscn
@@ -85,8 +85,9 @@ bazooka/
 │   └── ui/                # HUD e Game Over
 ├── scripts/
 │   ├── autoload/          # SaveData (recorde local)
-│   ├── core/              # Configurações compartilhadas
+│   ├── core/              # GameConfig, ObstacleTypes (configuração e tipos)
 │   ├── game/              # Gameplay, obstáculos e spawner
+│   ├── input/             # SwipeDetector (reconhecimento de gestos)
 │   ├── player/            # Controle do personagem
 │   ├── ui/                # Menu, HUD e Game Over
 │   └── world/             # Cenário com paralaxe
@@ -103,6 +104,7 @@ bazooka/
 - [Inventário e pipeline de assets](docs/assets.md)
 - [Roadmap por etapas](docs/roadmap.md)
 - [Auditoria de segurança, performance e estabilidade](docs/auditoria.md)
+- [Auditoria de clean code e arquitetura](docs/auditoria-arquitetura.md)
 
 ## Git
 
