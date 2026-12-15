@@ -23,17 +23,28 @@ const GAP_MAX_START := 2.4
 const GAP_MAX_END := 1.15
 
 ## Prorrogação: a partir de 1 min 30 s a aceleração aumenta e a velocidade
-## cresce indefinidamente (sem teto). Os intervalos entre obstáculos ficam bem
-## mais curtos, podem surgir obstáculos extras junto de cada onda e sequências
-## alternando obstáculo de baixo (pulo) e de cima (escorregão) passam a exigir
-## cancelar o pulo com o dash (swipe para baixo no ar).
+## cresce indefinidamente (sem teto), passando a 5 px/s² a partir de 3 min.
+## Os intervalos entre obstáculos ficam bem mais curtos, podem surgir
+## obstáculos duplos no chão e sequências alternando obstáculo de baixo
+## (pulo) e de cima (escorregão), exigindo cancelar o pulo com o dash
+## (swipe para baixo no ar). Ambos os modificadores têm chance de 50% em
+## 1:30, 75% em 3 min e 100% em 5 min.
 const OVERTIME_START := 90.0
 const OVERTIME_SPEED_ACCELERATION := 4.0
+## A partir de 3 minutos a aceleração da velocidade sobe de 4 para 5 px/s²,
+## continuando sem teto.
+const LATE_SPEED_START := 180.0
+const LATE_SPEED_ACCELERATION := 5.0
 const OVERTIME_GAP_RAMP := 180.0
 const OVERTIME_GAP_MIN := 0.58
 const OVERTIME_GAP_MAX := 0.78
-const OVERTIME_COMPANION_RAMP := 300.0
-const OVERTIME_COMPANION_MAX_CHANCE := 0.55
+## Chance dos modificadores especiais (obstáculo duplo no chão e sequência
+## cima ↔ baixo): 50% já em 1:30, 75% em 3 min, 100% em 5 min e depois.
+const SPECIAL_CHANCE_START := 0.5
+const SPECIAL_CHANCE_MID_TIME := 180.0
+const SPECIAL_CHANCE_MID := 0.75
+const SPECIAL_CHANCE_MAX_TIME := 300.0
+const SPECIAL_CHANCE_MAX := 1.0
 ## Obstáculo duplo no chão: o segundo surge 0,82–0,90 s depois do principal
 ## (a distância em pixels acompanha a velocidade). Esse intervalo não cabe em
 ## um pulo simples, então exige pular, cancelar com dash, pousar e pular de
@@ -45,8 +56,6 @@ const COMPANION_TYPES: Array[String] = ["rock_a", "rock_b", "shooter"]
 ## Sequência de reação: depois do obstáculo principal surge um obstáculo do
 ## lado oposto — de cima (pendurado) se o principal for do chão, ou do chão se
 ## o principal for pendurado.
-const OVERTIME_SEQUENCE_RAMP := 300.0
-const OVERTIME_SEQUENCE_MAX_CHANCE := 0.65
 const SEQUENCE_GAP_MIN := 0.6
 const SEQUENCE_GAP_MAX := 0.68
 const SEQUENCE_GROUND_TYPES: Array[String] = ["rock_a", "rock_b", "shooter", "tank_drive", "tank_wave"]
@@ -150,34 +159,45 @@ func _physics_process(delta: float) -> void:
 
 
 ## Velocidade da corrida ao longo do tempo. A velocidade nunca para de subir:
-## acelera a 10 px/s² até 1200 px/s (78 s), continua a 3 px/s² até 1 min 30 s
-## e, a partir daí, acelera a 4 px/s² indefinidamente, sem teto.
+## acelera a 10 px/s² até 1200 px/s (78 s), continua a 3 px/s² até 1 min 30 s,
+## a 4 px/s² até 3 min e, a partir daí, a 5 px/s² indefinidamente, sem teto.
 func _speed_at(time: float) -> float:
 	if time <= SPEED_RAMP_DURATION:
 		return BASE_SPEED + time * SPEED_ACCELERATION
 	if time <= OVERTIME_START:
 		return MAX_SPEED + (time - SPEED_RAMP_DURATION) * MID_SPEED_ACCELERATION
 	var speed_at_overtime := MAX_SPEED + (OVERTIME_START - SPEED_RAMP_DURATION) * MID_SPEED_ACCELERATION
-	return speed_at_overtime + (time - OVERTIME_START) * OVERTIME_SPEED_ACCELERATION
+	if time <= LATE_SPEED_START:
+		return speed_at_overtime + (time - OVERTIME_START) * OVERTIME_SPEED_ACCELERATION
+	var speed_at_late := speed_at_overtime + (LATE_SPEED_START - OVERTIME_START) * OVERTIME_SPEED_ACCELERATION
+	return speed_at_late + (time - LATE_SPEED_START) * LATE_SPEED_ACCELERATION
 
 
-## Chance (0 a 1) de surgir um obstáculo extra ao lado do principal.
-## Começa em zero e cresce gradualmente depois de 1 min 30 s.
-func get_companion_chance() -> float:
-	if elapsed < OVERTIME_START:
+## Chance (0 a 1) dos modificadores especiais em função do tempo:
+## 0 antes de 1:30; 50% em 1:30; sobe até 75% em 3 min; chega a 100% em
+## 5 min e permanece em 100% depois.
+func _special_chance_at(time: float) -> float:
+	if time < OVERTIME_START:
 		return 0.0
-	var overtime := clampf((elapsed - OVERTIME_START) / OVERTIME_COMPANION_RAMP, 0.0, 1.0)
-	return overtime * OVERTIME_COMPANION_MAX_CHANCE
+	if time <= SPECIAL_CHANCE_MID_TIME:
+		var progress := (time - OVERTIME_START) / (SPECIAL_CHANCE_MID_TIME - OVERTIME_START)
+		return lerpf(SPECIAL_CHANCE_START, SPECIAL_CHANCE_MID, progress)
+	if time <= SPECIAL_CHANCE_MAX_TIME:
+		var progress := (time - SPECIAL_CHANCE_MID_TIME) / (SPECIAL_CHANCE_MAX_TIME - SPECIAL_CHANCE_MID_TIME)
+		return lerpf(SPECIAL_CHANCE_MID, SPECIAL_CHANCE_MAX, progress)
+	return SPECIAL_CHANCE_MAX
+
+
+## Chance (0 a 1) de surgir um obstáculo duplo no chão (segundo obstáculo
+## espaçado 0,82–0,90 s depois do principal).
+func get_companion_chance() -> float:
+	return _special_chance_at(elapsed)
 
 
 ## Chance (0 a 1) de surgir uma sequência com um obstáculo do lado oposto
-## (baixo → cima ou cima → baixo) logo depois do principal. Começa em zero e
-## cresce gradualmente depois de 1 min 30 s.
+## (baixo → cima ou cima → baixo) logo depois do principal.
 func get_sequence_chance() -> float:
-	if elapsed < OVERTIME_START:
-		return 0.0
-	var overtime := clampf((elapsed - OVERTIME_START) / OVERTIME_SEQUENCE_RAMP, 0.0, 1.0)
-	return overtime * OVERTIME_SEQUENCE_MAX_CHANCE
+	return _special_chance_at(elapsed)
 
 
 ## Gera uma onda de obstáculos e retorna o atraso extra (em segundos lógicos)

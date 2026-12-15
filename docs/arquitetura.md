@@ -92,7 +92,7 @@ O tratamento fica em `game.gd`, fora do jogador, para manter o personagem indepe
 
 Definidas em `obstacle_spawner.gd`:
 
-- Velocidade: `420 px/s` inicial, aceleração de `10 px/s²` até `1200 px/s` aos `78 s`. Depois disso a velocidade **nunca para de subir**: continua a `3 px/s²` até 1 min 30 s e a `4 px/s²` indefinidamente, sem teto (detalhes na prorrogação abaixo).
+- Velocidade: `420 px/s` inicial, aceleração de `10 px/s²` até `1200 px/s` aos `78 s`. Depois disso a velocidade **nunca para de subir**: continua a `3 px/s²` até 1 min 30 s, `4 px/s²` até 3 min e `5 px/s²` daí em diante, sem teto (detalhes na prorrogação abaixo).
 - Pontuação: `1 ponto` a cada `20 px` percorridos.
 - Intervalo entre obstáculos: começa entre `1,55–2,4 s` e cai gradualmente ao longo de `85 s` até `0,9–1,15 s`. O mínimo de `0,9 s` mantém tempo para um pulo completo, mas a velocidade maior reduz bastante a janela de reação no fim da partida.
 - Os dois primeiros obstáculos são sempre `rock_a` e `rock_b`, para apresentar o pulo.
@@ -106,15 +106,16 @@ A velocidade cresce durante toda a partida, sem teto:
 
 - **0–78 s:** `420 → 1200 px/s` a `10 px/s²`.
 - **78 s–1 min 30 s:** continua subindo a `3 px/s²` (`MID_SPEED_ACCELERATION`), chegando a `1236 px/s` em `90 s`.
-- **Após 1 min 30 s:** acelera a `4 px/s²` (`OVERTIME_SPEED_ACCELERATION`) para sempre, sem velocidade máxima. Exemplos: `1596 px/s` aos 3 min, `2076 px/s` aos 5 min, `3276 px/s` aos 10 min e `15276 px/s` após 1 hora.
+- **1 min 30 s–3 min:** acelera a `4 px/s²` (`OVERTIME_SPEED_ACCELERATION`), chegando a `1596 px/s` aos 3 min.
+- **Após 3 min:** acelera a `5 px/s²` (`LATE_SPEED_ACCELERATION`) para sempre, sem velocidade máxima. Exemplos: `1896 px/s` aos 4 min, `2196 px/s` aos 5 min, `3696 px/s` aos 10 min e `18696 px/s` após 1 hora.
 
 Além da velocidade, a partir de `90 s` (`OVERTIME_START`):
 
 - **Intervalos:** continuam encurtando ao longo de `180 s` até `0,58–0,78 s` (piso atingido por volta de `4 min 30 s`). Como um pulo completo dura cerca de `0,83 s`, intervalos abaixo disso exigem cancelar o pulo com o dash (swipe para baixo no ar) para pousar e já escorregar/pular de novo a tempo; o mínimo de `0,58 s` foi validado para continuar sendo possível com essa mecânica.
-- **Obstáculo duplo no chão:** a chance de surgir uma rocha ou o soldado atirador como segundo obstáculo do chão cresce de `0%` até `55%` ao longo de `300 s` (saturada por volta de `6 min 30 s`). O segundo surge `0,82–0,90 s` depois do principal — distância em pixels proporcional à velocidade (ex.: `~1013–1112 px` a `1236 px/s`). Esse intervalo não cabe em um pulo simples (tempo de voo de `~0,83 s`), então o jogador precisa pular o primeiro, **cancelar o pulo com o dash**, pousar e pular o segundo. Duplos só aparecem em ondas do chão, mantendo as ondas de cima (pendurado) limpas.
-- **Sequências de reação (cima ↔ baixo):** a chance de uma onda ter um segundo obstáculo do lado oposto cresce de `0%` até `65%` ao longo de `300 s`. Se o principal é do chão (pulo), surge um soldado pendurado `0,60–0,68 s` depois; se o principal é pendurado (escorregão), surge uma rocha, atirador ou tanque no chão no mesmo intervalo. Isso obriga o jogador a ler rápido se o obstáculo é de cima ou de baixo e a alternar pulo ↔ dash-cancelado/escorregão. A sequência não entra na mesma onda de um obstáculo duplo.
+- **Obstáculo duplo no chão:** a chance de surgir uma rocha ou o soldado atirador como segundo obstáculo do chão é de `50%` já em `1 min 30 s`, sobe linearmente para `75%` aos 3 min e `100%` aos 5 min, permanecendo em `100%` depois. O segundo surge `0,82–0,90 s` depois do principal — distância em pixels proporcional à velocidade (ex.: `~1013–1112 px` a `1236 px/s`). Esse intervalo não cabe em um pulo simples (tempo de voo de `~0,83 s`), então o jogador precisa pular o primeiro, **cancelar o pulo com o dash**, pousar e pular o segundo. Duplos só aparecem em ondas do chão, mantendo as ondas de cima (pendurado) limpas.
+- **Sequências de reação (cima ↔ baixo):** seguem a mesma tabela de chance (`50%` em 1:30 → `75%` aos 3 min → `100%` aos 5 min). Se o principal é do chão (pulo), surge um soldado pendurado `0,60–0,68 s` depois; se o principal é pendurado (escorregão), surge uma rocha, atirador ou tanque no chão no mesmo intervalo. Isso obriga o jogador a ler rápido se o obstáculo é de cima ou de baixo e a alternar pulo ↔ dash-cancelado/escorregão. A sequência não entra na mesma onda de um obstáculo duplo (com 100% em ondas do chão, estas viram sempre duplos; ondas penduradas viram sempre sequência cima → baixo).
 - O intervalo até a próxima onda é contado a partir do último obstáculo da sequência, então as sequências não se sobrepõem à onda seguinte.
-- Depois de ~6 min 30 s, intervalos, extras e sequências ficam no nível máximo, mas a velocidade continua aumentando indefinidamente — a corrida só termina quando o jogador colide.
+- Depois dos 5 min, intervalos (piso às 4:30) e modificadores especiais ficam no nível máximo, mas a velocidade continua aumentando a `5 px/s²` indefinidamente — a corrida só termina quando o jogador colide.
 
 ### Persistência
 
@@ -122,13 +123,13 @@ Além da velocidade, a partir de `90 s` (`OVERTIME_START`):
 
 ### Testes
 
-`tests/smoke_test.gd` é uma cena headless que valida 155 verificações:
+`tests/smoke_test.gd` é uma cena headless que valida 159 verificações:
 
 - `SaveData`: novo recorde, empate/valor menor, persistência e recarga.
 - `Player`: pulo, bloqueio de pulo duplo, altura mínima, pouso, escorregão e troca de hitbox, queda acelerada, `freeze()`.
 - `Obstacle`: tipos, visuais, animações, geometria que garante que escorregar passa sob o pendurado, ficar em pé colide, o pulo cobre os tanques e a hitbox da corda derruba o jogador (teste funcional de colisão só com a corda).
 - `ScrollingBackground`: 6 camadas, primeiro plano mais rápido que o gameplay e ordem de `z_index` preservada mesmo com cópias extras na tela e após rolagem.
-- `ObstacleSpawner`: velocidade, pontuação, limites, primeiros obstáculos, desbloqueios, pesos, aumento contínuo da velocidade sem teto (inclusive após horas de jogo), intervalos da dificuldade máxima, prorrogação após 1 min 30 s (aceleração maior, intervalos mais curtos, duplos no chão espaçados para exigir dash-cancel + novo pulo, sequências cima ↔ baixo e cadência de geração), e `stop()`.
+- `ObstacleSpawner`: velocidade, pontuação, limites, primeiros obstáculos, desbloqueios, pesos, aumento contínuo da velocidade sem teto com aceleração de 5 px/s² após 3 min (inclusive após horas de jogo), intervalos da dificuldade máxima, prorrogação após 1 min 30 s (aceleração maior, intervalos mais curtos, chances de 50%/75%/100% para duplos e sequências, duplos no chão espaçados para exigir dash-cancel + novo pulo, sequências cima ↔ baixo e cadência de geração), e `stop()`.
 - Integração da `game.tscn`: estado inicial, HUD, colisão → Game Over → recorde salvo e persistido.
 
 ## Decisões que facilitam as próximas etapas

@@ -369,16 +369,37 @@ func _test_spawner() -> void:
 	# intervalos ficam mais curtos e podem surgir extras e sequências na onda.
 	var speed_at_overtime: float = spawner.MAX_SPEED + (spawner.OVERTIME_START - spawner.SPEED_RAMP_DURATION) * spawner.MID_SPEED_ACCELERATION
 	spawner.elapsed = spawner.OVERTIME_START - 0.1
+	_check(
+		is_zero_approx(spawner.get_companion_chance()) and is_zero_approx(spawner.get_sequence_chance()),
+		"sem duplos nem sequências antes de 1:30"
+	)
 	spawner._physics_process(0.1)
 	_check(is_equal_approx(spawner.current_speed, speed_at_overtime), "velocidade aos 1:30 é contínua (%.0f px/s)" % speed_at_overtime)
 	_check(is_equal_approx(spawner.OVERTIME_START, 90.0), "prorrogação começa em 1 min 30 s")
-	_check(is_zero_approx(spawner.get_companion_chance()), "sem obstáculos extras antes de 1:30")
 
 	spawner.elapsed = spawner.OVERTIME_START + 60.0
 	spawner._physics_process(0.0)
 	_check(
 		is_equal_approx(spawner.current_speed, speed_at_overtime + 60.0 * spawner.OVERTIME_SPEED_ACCELERATION),
-		"aceleração da prorrogação aplicada corretamente (%.0f px/s 1 min após 1:30)" % spawner.current_speed
+		"aceleração de 4 px/s² aplicada entre 1:30 e 3 min (%.0f px/s aos 2:30)" % spawner.current_speed
+	)
+
+	var speed_at_late: float = speed_at_overtime + (spawner.LATE_SPEED_START - spawner.OVERTIME_START) * spawner.OVERTIME_SPEED_ACCELERATION
+	spawner.elapsed = spawner.LATE_SPEED_START
+	spawner._physics_process(0.0)
+	_check(
+		is_equal_approx(spawner.current_speed, speed_at_late) and is_equal_approx(speed_at_late, 1596.0),
+		"velocidade aos 3 min é contínua (%.0f px/s)" % spawner.current_speed
+	)
+	spawner.elapsed = spawner.LATE_SPEED_START + 60.0
+	spawner._physics_process(0.0)
+	_check(
+		is_equal_approx(spawner.current_speed, speed_at_late + 60.0 * spawner.LATE_SPEED_ACCELERATION),
+		"aceleração sobe para %.0f px/s² a partir de 3 min (%.0f px/s aos 4 min)" % [spawner.LATE_SPEED_ACCELERATION, spawner.current_speed]
+	)
+	_check(
+		is_equal_approx(spawner.LATE_SPEED_ACCELERATION, 5.0) and spawner.LATE_SPEED_ACCELERATION > spawner.OVERTIME_SPEED_ACCELERATION,
+		"aceleração após 3 min é maior que a de 1:30"
 	)
 
 	spawner.elapsed = 300.0
@@ -395,8 +416,8 @@ func _test_spawner() -> void:
 		"velocidade cresce sem teto (5 min %.0f, 10 min %.0f, 1 h %.0f px/s)" % [speed_at_5min, speed_at_10min, speed_at_1h]
 	)
 	_check(
-		is_equal_approx(speed_at_1h, speed_at_overtime + (3600.0 - spawner.OVERTIME_START) * spawner.OVERTIME_SPEED_ACCELERATION),
-		"crescimento linear continua após horas de jogo"
+		is_equal_approx(speed_at_1h, speed_at_late + (3600.0 - spawner.LATE_SPEED_START) * spawner.LATE_SPEED_ACCELERATION),
+		"crescimento linear a 5 px/s² continua após horas de jogo"
 	)
 	spawner.elapsed = 100000.0
 	spawner._physics_process(0.0)
@@ -427,27 +448,36 @@ func _test_spawner() -> void:
 		"obstáculo duplo espaçado exige pulo + dash-cancel + pulo (%.2f–%.2f s)" % [spawner.COMPANION_GAP_MIN, spawner.COMPANION_GAP_MAX]
 	)
 
+	# Modificadores especiais: 50% em 1:30, 75% em 3 min, 100% em 5 min.
+	spawner.elapsed = spawner.OVERTIME_START
 	_check(
-		is_equal_approx(spawner.get_companion_chance(), spawner.OVERTIME_COMPANION_MAX_CHANCE),
-		"chance de obstáculo extra satura em %.0f%%" % (spawner.OVERTIME_COMPANION_MAX_CHANCE * 100.0)
+		is_equal_approx(spawner.get_companion_chance(), 0.5) and is_equal_approx(spawner.get_sequence_chance(), 0.5),
+		"duplos e sequências começam em 1:30 com 50% de chance"
 	)
-	spawner.elapsed = spawner.OVERTIME_START + spawner.OVERTIME_COMPANION_RAMP * 0.5
+	spawner.elapsed = 135.0
 	_check(
-		is_equal_approx(spawner.get_companion_chance(), spawner.OVERTIME_COMPANION_MAX_CHANCE * 0.5),
-		"chance de obstáculo extra cresce com o tempo"
+		is_equal_approx(spawner.get_companion_chance(), 0.625) and is_equal_approx(spawner.get_sequence_chance(), 0.625),
+		"chance cresce linearmente entre 1:30 e 3 min (62,5% em 2:15)"
 	)
-
-	spawner.elapsed = 60.0
-	_check(is_zero_approx(spawner.get_sequence_chance()), "sem sequências de reação antes de 1:30")
-	spawner.elapsed = spawner.OVERTIME_START + spawner.OVERTIME_SEQUENCE_RAMP
+	spawner.elapsed = 180.0
 	_check(
-		is_equal_approx(spawner.get_sequence_chance(), spawner.OVERTIME_SEQUENCE_MAX_CHANCE),
-		"chance de sequência de reação satura em %.0f%%" % (spawner.OVERTIME_SEQUENCE_MAX_CHANCE * 100.0)
+		is_equal_approx(spawner.get_companion_chance(), 0.75) and is_equal_approx(spawner.get_sequence_chance(), 0.75),
+		"duplos e sequências têm 75% de chance aos 3 min"
 	)
-	spawner.elapsed = spawner.OVERTIME_START + spawner.OVERTIME_SEQUENCE_RAMP * 0.5
+	spawner.elapsed = 240.0
 	_check(
-		is_equal_approx(spawner.get_sequence_chance(), spawner.OVERTIME_SEQUENCE_MAX_CHANCE * 0.5),
-		"chance de sequência de reação cresce com o tempo"
+		is_equal_approx(spawner.get_companion_chance(), 0.875) and is_equal_approx(spawner.get_sequence_chance(), 0.875),
+		"chance cresce linearmente entre 3 e 5 min (87,5% aos 4 min)"
+	)
+	spawner.elapsed = 300.0
+	_check(
+		is_equal_approx(spawner.get_companion_chance(), 1.0) and is_equal_approx(spawner.get_sequence_chance(), 1.0),
+		"duplos e sequências têm 100% de chance aos 5 min"
+	)
+	spawner.elapsed = 600.0
+	_check(
+		is_equal_approx(spawner.get_companion_chance(), 1.0) and is_equal_approx(spawner.get_sequence_chance(), 1.0),
+		"chance permanece em 100% depois dos 5 min"
 	)
 
 	# Antes da prorrogação, cada onda gera exatamente um obstáculo.
