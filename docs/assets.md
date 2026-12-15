@@ -57,7 +57,7 @@ godot --headless --path . --script res://tools/build_animations.gd
 
 | Camada | Recorte (x, y, largura, altura) | Uso no jogo | Fator de paralaxe |
 |--------|----------------------------------|-------------|-------------------|
-| `foreground.png` | `0, 0, 2044, 723` | Vegetação e cipó em primeiro plano | `1.28` |
+| `foreground.png` | `0, 0, 2044, 723` | Vegetação e cipó em primeiro plano | `1.90` |
 | `ground.png` | `0, 1303, 2044, 266` | Faixa de terra e cerca baixa | `1.00` |
 | `plants.png` | `0, 1871, 2044, 256` | Bazucas/plantas verdes | `0.42` |
 | `midground.png` | `0, 2283, 2044, 561` | Rochas, postes e placas "BAZOOKA" | `0.25` |

@@ -194,6 +194,18 @@ func _test_background() -> void:
 	await get_tree().process_frame
 
 	_check(background._layers.size() == 6, "cenário tem 6 camadas")
+	var foreground_factor := 0.0
+	var gameplay_factor := 0.0
+	for layer in background._layers:
+		if layer["name"] == "foreground":
+			foreground_factor = layer["factor"]
+		elif layer["name"] == "ground":
+			gameplay_factor = layer["factor"]
+	_check(foreground_factor > gameplay_factor, "árvores do primeiro plano se movem mais rápido que os obstáculos")
+	_check(
+		foreground_factor - gameplay_factor >= 0.8,
+		"diferença de velocidade do primeiro plano evita cobrir inimigos (%.2f)" % foreground_factor
+	)
 	var previous_max_z := -100000
 	for layer in background._layers:
 		var sprites: Array = layer["sprites"]
@@ -282,6 +294,26 @@ func _test_spawner() -> void:
 		all_types[spawner._pick_type()] = true
 	for type_id in ["rock_a", "rock_b", "shooter", "hanging", "tank_drive", "tank_wave"]:
 		_check(all_types.has(type_id), "tipo %s liberado com pontuação alta" % type_id)
+
+	# Dificuldade máxima: velocidade sobe acima do teto antigo e os intervalos
+	# ficam bem mais curtos, sem impedir um pulo completo entre obstáculos.
+	spawner.elapsed = spawner.RAMP_DURATION + 10.0
+	spawner._physics_process(0.1)
+	_check(is_equal_approx(spawner.current_speed, spawner.MAX_SPEED), "velocidade atinge o teto de %.0f px/s" % spawner.MAX_SPEED)
+	_check(spawner.MAX_SPEED > 1000.0, "teto de velocidade aumenta o desafio no fim")
+	var late_min := 1000.0
+	var late_max := 0.0
+	var late_sum := 0.0
+	for i in 200:
+		var interval := spawner._next_interval()
+		late_min = minf(late_min, interval)
+		late_max = maxf(late_max, interval)
+		late_sum += interval
+	var early_avg := (spawner.GAP_MIN_START + spawner.GAP_MAX_START) / 2.0
+	var late_avg := late_sum / 200.0
+	_check(late_min >= spawner.GAP_MIN_END - 0.001 and late_max <= spawner.GAP_MAX_END + 0.001, "intervalos finais dentro da faixa")
+	_check(late_avg < early_avg * 0.7, "intervalo médio no fim é bem menor que no início (%.2f s vs %.2f s)" % [late_avg, early_avg])
+	_check(spawner.GAP_MIN_END >= 0.85, "intervalo mínimo final ainda permite pulo completo")
 
 	spawner.stop()
 	_check(not spawner.enabled, "stop desativa o gerador")

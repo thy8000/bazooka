@@ -6,10 +6,15 @@ extends Node
 signal obstacle_spawned(obstacle: Obstacle)
 
 const BASE_SPEED := 420.0
-const MAX_SPEED := 880.0
-const SPEED_ACCELERATION := 7.0
+const MAX_SPEED := 1200.0
+const SPEED_ACCELERATION := 10.0
 const POINTS_PER_PIXEL := 1.0 / 20.0
-const RAMP_DURATION := 75.0
+const RAMP_DURATION := 85.0
+
+const GAP_MIN_START := 1.55
+const GAP_MIN_END := 0.9
+const GAP_MAX_START := 2.4
+const GAP_MAX_END := 1.15
 
 const UNLOCK_SHOOTER := 60
 const UNLOCK_HANGING := 160
@@ -154,6 +159,6 @@ func _pick_type() -> String:
 
 func _next_interval() -> float:
 	var difficulty := clampf(elapsed / RAMP_DURATION, 0.0, 1.0)
-	var min_gap := lerpf(1.55, 0.9, difficulty)
-	var max_gap := lerpf(2.4, 1.45, difficulty)
+	var min_gap := lerpf(GAP_MIN_START, GAP_MIN_END, difficulty)
+	var max_gap := lerpf(GAP_MAX_START, GAP_MAX_END, difficulty)
 	return _rng.randf_range(min_gap, max_gap)

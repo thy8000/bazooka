@@ -17,6 +17,11 @@ extends Node2D
 ## seus próprios fatores de paralaxe sobre este valor.
 @export var scroll_speed: float = 0.0
 
+## Fator de paralaxe do primeiro plano. Precisa ser bem maior que 1.0 (o
+## fator do gameplay) para que as árvores atravessem a tela rápido e não
+## escondam os obstáculos por muito tempo.
+const FOREGROUND_PARALLAX_FACTOR := 1.9
+
 var ground_y: float = GameConfig.VIEW_HEIGHT - GameConfig.GROUND_BOTTOM_MARGIN
 
 var _back_canvas: CanvasLayer
@@ -48,7 +53,7 @@ func _ready() -> void:
 	_add_layer("midground", midground_texture, 0.25, "ground", -390.0, _back_canvas)
 	_add_layer("plants", plants_texture, 0.42, "ground", -215.0, _back_canvas)
 	_add_layer("ground", ground_texture, 1.0, "ground", -130.0, _back_canvas)
-	_add_layer("foreground", foreground_texture, 1.28, "bottom", -723.0, _front_canvas)
+	_add_layer("foreground", foreground_texture, FOREGROUND_PARALLAX_FACTOR, "bottom", -723.0, _front_canvas)
 
 	get_viewport().size_changed.connect(_layout)
 	_layout()

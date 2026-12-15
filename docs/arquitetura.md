@@ -84,7 +84,7 @@ O tratamento fica em `game.gd`, fora do jogador, para manter o personagem indepe
 - Cada camada é um `Sprite2D` repetido horizontalmente. A arte original tem `2044 px` de largura e é tileável de ponta a ponta (verificado pixel a pixel); o script posiciona cópias suficientes para cobrir a largura do viewport.
 - Cada camada recebe uma faixa própria de `z_index` (`base_z = índice * 10`, mais o índice da cópia). Sem isso, as cópias extras de camadas de trás poderiam ser desenhadas por cima das camadas da frente quando entrassem na tela.
 - A rolagem usa `fposmod` para dar a volta sem emenda.
-- Fatores de paralaxe: céu `0.04`, montanhas `0.12`, meio-fundo `0.25`, plantas `0.42`, chão `1.0` e primeiro plano `1.28`.
+- As camadas também têm fatores de paralaxe próprios. O primeiro plano usa `1.9` (antes era `1.28`), então as árvores atravessam a tela quase duas vezes mais rápido que os obstáculos e não escondem os inimigos por muito tempo. Fatores de paralaxe: céu `0.04`, montanhas `0.12`, meio-fundo `0.25`, plantas `0.42`, chão `1.0` e primeiro plano `1.9`.
 - A velocidade do cenário acompanha a velocidade do spawner, então o chão rola junto com os obstáculos (sem sensação de deslizamento).
 - Em telas mais altas que 16:9 (ex.: tablets 4:3), um `ColorRect` com a cor do topo do céu preenche a área acima da textura.
 
@@ -92,9 +92,9 @@ O tratamento fica em `game.gd`, fora do jogador, para manter o personagem indepe
 
 Definidas em `obstacle_spawner.gd`:
 
-- Velocidade: `420 px/s` inicial, aceleração de `7 px/s²`, teto de `880 px/s` (cerca de 66 s para atingir o máximo).
+- Velocidade: `420 px/s` inicial, aceleração de `10 px/s²`, teto de `1200 px/s` (cerca de `78 s` para atingir o máximo).
 - Pontuação: `1 ponto` a cada `20 px` percorridos.
-- Intervalo entre obstáculos: começa entre `1,55–2,4 s` e cai gradualmente até `0,9–1,45 s` ao longo de `75 s`.
+- Intervalo entre obstáculos: começa entre `1,55–2,4 s` e cai gradualmente ao longo de `85 s` até `0,9–1,15 s`. O mínimo de `0,9 s` mantém tempo para um pulo completo, mas a velocidade maior reduz bastante a janela de reação no fim da partida.
 - Os dois primeiros obstáculos são sempre `rock_a` e `rock_b`, para apresentar o pulo.
 - Desbloqueios por pontuação: atirador (`60`), soldado pendurado (`160`), tanque (`320`), tanque com soldado (`600`).
 - Pesos: rochas `3.0` cada, atirador `2.2`, pendurado `2.4`, tanque `1.5`, tanque com soldado `1.1`.
@@ -106,13 +106,13 @@ Definidas em `obstacle_spawner.gd`:
 
 ### Testes
 
-`tests/smoke_test.gd` é uma cena headless que valida 91 verificações:
+`tests/smoke_test.gd` é uma cena headless que valida 117 verificações:
 
 - `SaveData`: novo recorde, empate/valor menor, persistência e recarga.
 - `Player`: pulo, bloqueio de pulo duplo, altura mínima, pouso, escorregão e troca de hitbox, queda acelerada, `freeze()`.
 - `Obstacle`: tipos, visuais, animações, e a geometria que garante que escorregar passa sob o pendurado, ficar em pé colide e o pulo cobre os tanques.
-- `ScrollingBackground`: 6 camadas e ordem de `z_index` preservada mesmo com c�pias extras na tela e ap�s rolagem.
-- `ObstacleSpawner`: velocidade, pontuação, limites, primeiros obstáculos, desbloqueios, pesos e `stop()`.
+- `ScrollingBackground`: 6 camadas, primeiro plano mais rápido que o gameplay e ordem de `z_index` preservada mesmo com cópias extras na tela e após rolagem.
+- `ObstacleSpawner`: velocidade, pontuação, limites, primeiros obstáculos, desbloqueios, pesos, teto de velocidade e intervalos da dificuldade máxima, e `stop()`.
 - Integração da `game.tscn`: estado inicial, HUD, colisão → Game Over → recorde salvo e persistido.
 
 ## Decisões que facilitam as próximas etapas
