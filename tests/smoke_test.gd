@@ -231,6 +231,10 @@ func _test_audio_manager() -> void:
 		"clique tem volume reduzido em relação aos outros efeitos"
 	)
 	_check(
+		AudioManager.get_sfx_volume_db(&"near_miss") < AudioManager.get_sfx_volume_db(&"slide"),
+		"quase/no limite tem volume reduzido em relação aos outros efeitos"
+	)
+	_check(
 		AudioManager.get_sfx_volume_db(&"slide") == AudioManager.SFX_VOLUME_DB,
 		"efeitos sem ajuste usam o volume padrão"
 	)
