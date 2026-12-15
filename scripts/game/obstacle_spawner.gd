@@ -34,12 +34,17 @@ const OVERTIME_GAP_MIN := 0.58
 const OVERTIME_GAP_MAX := 0.78
 const OVERTIME_COMPANION_RAMP := 300.0
 const OVERTIME_COMPANION_MAX_CHANCE := 0.55
-const COMPANION_OFFSET_MIN := 48.0
-const COMPANION_OFFSET_MAX := 72.0
+## Obstáculo duplo no chão: o segundo surge 0,82–0,90 s depois do principal
+## (a distância em pixels acompanha a velocidade). Esse intervalo não cabe em
+## um pulo simples, então exige pular, cancelar com dash, pousar e pular de
+## novo. É maior que o tempo de voo de um pulo (≈0,83 s) e menor que o mínimo
+## para dois pulos normais, por isso o dash-cancel é obrigatório.
+const COMPANION_GAP_MIN := 0.82
+const COMPANION_GAP_MAX := 0.9
 const COMPANION_TYPES: Array[String] = ["rock_a", "rock_b", "shooter"]
-## Sequência de reação: depois do obstáculo principal (e de um possível extra
-## no chão), surge um obstáculo do lado oposto — de cima (pendurado) se o
-## principal for do chão, ou do chão se o principal for pendurado.
+## Sequência de reação: depois do obstáculo principal surge um obstáculo do
+## lado oposto — de cima (pendurado) se o principal for do chão, ou do chão se
+## o principal for pendurado.
 const OVERTIME_SEQUENCE_RAMP := 300.0
 const OVERTIME_SEQUENCE_MAX_CHANCE := 0.65
 const SEQUENCE_GAP_MIN := 0.6
@@ -186,18 +191,23 @@ func _spawn_obstacle() -> float:
 	if obstacle == null:
 		return 0.0
 
-	# Extras no chão só acompanham obstáculos do chão, para manter as ondas de
-	# cima (pendurado) limpas e fáceis de ler.
+	var extra_delay := 0.0
+	var has_companion := false
+
+	# Obstáculo duplo no chão: só em ondas do chão (mantém as ondas de cima
+	# limpas) e espaçado para exigir pulo + dash-cancel + pulo.
 	if main_type != "hanging":
 		var companion_chance := get_companion_chance()
 		if companion_chance > 0.0 and _rng.randf() < companion_chance:
 			var companion_type: String = COMPANION_TYPES[_rng.randi_range(0, COMPANION_TYPES.size() - 1)]
-			var offset := _rng.randf_range(COMPANION_OFFSET_MIN, COMPANION_OFFSET_MAX)
-			_create_obstacle(companion_type, _spawn_x + offset)
+			var companion_gap := _rng.randf_range(COMPANION_GAP_MIN, COMPANION_GAP_MAX)
+			_create_obstacle(companion_type, _spawn_x + companion_gap * current_speed)
+			extra_delay = companion_gap
+			has_companion = true
 
-	var extra_delay := 0.0
+	# A sequência cima ↔ baixo não entra na mesma onda do obstáculo duplo.
 	var sequence_chance := get_sequence_chance()
-	if sequence_chance > 0.0 and _rng.randf() < sequence_chance:
+	if not has_companion and sequence_chance > 0.0 and _rng.randf() < sequence_chance:
 		var follow_gap := _rng.randf_range(SEQUENCE_GAP_MIN, SEQUENCE_GAP_MAX)
 		var follow_type: String
 		if main_type == "hanging":

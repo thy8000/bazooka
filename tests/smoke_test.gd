@@ -383,6 +383,10 @@ func _test_spawner() -> void:
 	_check(spawner.OVERTIME_GAP_MIN < 0.7, "prorrogação encurta ainda mais os intervalos (%.2f–%.2f s)" % [spawner.OVERTIME_GAP_MIN, spawner.OVERTIME_GAP_MAX])
 	_check(spawner.OVERTIME_GAP_MIN >= 0.55, "intervalo mínimo da prorrogação continua possível com dash-cancel")
 	_check(spawner.SEQUENCE_GAP_MIN >= 0.55, "sequências de reação continuam possíveis com dash-cancel")
+	_check(
+		spawner.COMPANION_GAP_MIN > 0.8 and spawner.COMPANION_GAP_MIN < spawner.COMPANION_GAP_MAX,
+		"obstáculo duplo espaçado exige pulo + dash-cancel + pulo (%.2f–%.2f s)" % [spawner.COMPANION_GAP_MIN, spawner.COMPANION_GAP_MAX]
+	)
 
 	_check(
 		is_equal_approx(spawner.get_companion_chance(), spawner.OVERTIME_COMPANION_MAX_CHANCE),
@@ -424,8 +428,9 @@ func _test_spawner() -> void:
 	early_spawner.queue_free()
 	early_root.queue_free()
 
-	# Na prorrogação, cada onda pode ter: principal + extra no chão (rocha/
-	# atirador) + sequência de reação do lado oposto (cima ↔ baixo).
+	# Na prorrogação, cada onda pode ter: principal + obstáculo duplo no chão
+	# (rocha/atirador espaçado) OU sequência de reação do lado oposto
+	# (cima ↔ baixo), nunca os dois na mesma onda.
 	var overtime_root := Node2D.new()
 	add_child(overtime_root)
 	var overtime_spawner: ObstacleSpawner = preload("res://scripts/game/obstacle_spawner.gd").new()
@@ -455,16 +460,17 @@ func _test_spawner() -> void:
 			continue
 		var main: Obstacle = new_nodes[0]
 		var has_sequence := false
+		var has_companion := false
 		for j in range(1, new_nodes.size()):
 			var extra: Obstacle = new_nodes[j]
 			var offset: float = extra.position.x - overtime_spawner._spawn_x
-			if offset <= overtime_spawner.COMPANION_OFFSET_MAX + 0.01:
+			var gap: float = offset / overtime_spawner.current_speed
+			if gap >= overtime_spawner.COMPANION_GAP_MIN - 0.001 and gap <= overtime_spawner.COMPANION_GAP_MAX + 0.001:
 				companions += 1
+				has_companion = true
 				if not overtime_spawner.COMPANION_TYPES.has(extra.type_id) or main.type_id == "hanging":
 					composition_ok = false
-				if offset < overtime_spawner.COMPANION_OFFSET_MIN - 0.01:
-					positions_ok = false
-			else:
+			elif gap >= overtime_spawner.SEQUENCE_GAP_MIN - 0.001 and gap <= overtime_spawner.SEQUENCE_GAP_MAX + 0.001:
 				has_sequence = true
 				sequences += 1
 				var expected_type_ok: bool
@@ -474,10 +480,14 @@ func _test_spawner() -> void:
 					expected_type_ok = extra.type_id == "hanging"
 				if not expected_type_ok:
 					composition_ok = false
-				var gap: float = offset / overtime_spawner.current_speed
-				if gap < overtime_spawner.SEQUENCE_GAP_MIN - 0.001 or gap > overtime_spawner.SEQUENCE_GAP_MAX + 0.001:
-					positions_ok = false
-		if has_sequence:
+			else:
+				positions_ok = false
+		if has_companion and has_sequence:
+			composition_ok = false
+		if has_companion:
+			if extra_delay < overtime_spawner.COMPANION_GAP_MIN - 0.001 or extra_delay > overtime_spawner.COMPANION_GAP_MAX + 0.001:
+				returned_delay_ok = false
+		elif has_sequence:
 			if extra_delay < overtime_spawner.SEQUENCE_GAP_MIN - 0.001 or extra_delay > overtime_spawner.SEQUENCE_GAP_MAX + 0.001:
 				returned_delay_ok = false
 		elif not is_zero_approx(extra_delay):
@@ -488,10 +498,10 @@ func _test_spawner() -> void:
 	var spawned_count := overtime_root.get_child_count()
 	_check(spawned_count > waves, "prorrogação aumenta o número de obstáculos por onda (%d em %d ondas)" % [spawned_count, waves])
 	_check(emitted[0] == spawned_count, "sinal emitido para todos os obstáculos da onda")
-	_check(companions > 0 and sequences > 0, "ondas têm extras no chão (%d) e sequências de reação (%d)" % [companions, sequences])
-	_check(composition_ok, "extras são rochas/atirador e sequências alternam cima ↔ baixo")
+	_check(companions > 0 and sequences > 0, "ondas têm duplos no chão (%d) e sequências de reação (%d)" % [companions, sequences])
+	_check(composition_ok, "duplos usam rochas/atirador e sequências alternam cima ↔ baixo, sem misturar os dois na mesma onda")
 	_check(positions_ok, "obstáculos extras ficam alinhados ao chão e nas distâncias corretas")
-	_check(returned_delay_ok, "atraso retornado corresponde ao fim da sequência")
+	_check(returned_delay_ok, "atraso retornado corresponde ao fim da onda")
 	overtime_spawner.queue_free()
 	overtime_root.queue_free()
 
@@ -524,7 +534,7 @@ func _test_spawner() -> void:
 	for i in 300:
 		late_spawner._physics_process(0.1)
 	var late_count := late_root.get_child_count()
-	_check(pre_count > 0 and late_count >= pre_count * 2, "prorrogação gera bem mais obstáculos em 30 s (%d contra %d antes de 1:30)" % [late_count, pre_count])
+	_check(pre_count > 0 and late_count >= pre_count * 1.5, "prorrogação gera bem mais obstáculos em 30 s (%d contra %d antes de 1:30)" % [late_count, pre_count])
 	pre_spawner.queue_free()
 	pre_root.queue_free()
 	late_spawner.queue_free()
