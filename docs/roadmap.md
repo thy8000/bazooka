@@ -38,6 +38,7 @@ O desenvolvimento foi dividido em etapas pequenas, priorizando um núcleo jogáv
 - [ ] Playtest em dispositivo Android real e ajuste fino de velocidade, gravidade, intervalos e hitboxes.
 - [x] Adicionar áudio: efeitos de pulo, escorregão, dash, pouso, colisão, quase colisão, novo recorde e clique; músicas de menu e corrida (`tools/generate_audio.gd` + autoload `AudioManager`). Sons provisórios procedurais, substituíveis por material licenciado mantendo os nomes.
 - [x] Feedback visual extra: partículas de poeira (pulo, pouso, escorregão, dash e corrida), tremor de tela e flash no impacto, vibração no Android, transições com fade entre cenas e animação de entrada do Game Over.
+- [ ] Trocar o som do dash (áudio provisório atual em `assets/audio/sfx/dash.wav` ainda não agradou; substituir mantendo o nome e equalizando o novo arquivo).
 - [ ] Ícone em alta resolução e ícone adaptativo Android.
 - [ ] Avaliar fonte personalizada para a interface.
 - [x] Tela de pausa (botão no HUD, `Esc`/`P` e pausa automática ao perder foco) e tutorial contextual persistido (dicas de pulo, escorregão e dash-cancel).

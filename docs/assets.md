@@ -114,6 +114,7 @@ Os arquivos são **provisórios** e **equalizados na geração**: `tools/generat
 
 ## Observações e pendências de arte
 
+- **Áudio pendente:** trocar o som do dash (`assets/audio/sfx/dash.wav`) — o provisório sintetizado ainda não agradou; manter o mesmo nome e equalizar o substituto (RMS alvo `0,06` ou ajustar no gerador/AudioManager).
 - O ícone original é `100 × 100 px`; para Google Play/App Store será preciso produzir um ícone em alta resolução (ex.: `512 × 512`) e o ícone adaptativo Android.
 - Não havia fontes no pacote; a interface usa a fonte padrão do Godot. `assets/fonts/` segue reservado para quando uma fonte personalizada for definida.
 - Os áudios atuais são procedurais/provisórios (ver seção acima); a Sprint 2 precisará de sprites novos do designer (moeda, ícones de power-up, medalha e ícone adaptativo) — ver `docs/plano-sprints.md`.

@@ -78,6 +78,7 @@ Objetivo: fazer o jogo "responder" melhor ao toque, com som, impacto visual, pau
 
 ### Pendências de validação manual (dependem de dispositivo/uso humano)
 
+- **Trocar o som do dash:** o áudio provisório atual (`assets/audio/sfx/dash.wav`) ainda não agradou; substituir por um novo som mantendo o nome/caminho e equalizando o arquivo (RMS alvo atual do dash: `0,06`).
 - Ouvir e ajustar volumes/arranjos no aparelho (os sons são provisórios).
 - Perceber a intensidade de partículas, tremor e vibração em um Android real.
 - Playtest de sensibilidade e hitboxes em aparelho físico (Etapa 3 do roadmap).
