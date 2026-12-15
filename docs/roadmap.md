@@ -29,7 +29,7 @@ O desenvolvimento foi dividido em etapas pequenas, priorizando um núcleo jogáv
 - [x] Sistema de colisão justo (hitboxes ajustadas).
 - [x] Pontuação por distância e recorde salvo localmente.
 - [x] Tela de Game Over com reinício e retorno ao menu.
-- [x] Testes de fumaça headless (159 verificações).
+- [x] Testes de fumaça headless (182 verificações) e teste de estresse de 10 min simulados.
 - [x] Validação visual em 1280×720 (menu, gameplay, pulo, escorregão, Game Over e todos os obstáculos).
 
 ## Etapa 3 — Polimento de gameplay e apresentação (próxima)
@@ -41,6 +41,7 @@ O desenvolvimento foi dividido em etapas pequenas, priorizando um núcleo jogáv
 - [ ] Avaliar fonte personalizada para a interface.
 - [ ] Tela de pausa/instruções iniciais (opcional).
 - [ ] Testar em proporções 20:9, 19.5:9 e 4:3.
+- [x] Auditoria de segurança, performance e estabilidade (ver `docs/auditoria.md`).
 
 ## Etapa 4 — Build Android e publicação
 

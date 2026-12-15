@@ -132,6 +132,7 @@ func stop() -> void:
 	for child in obstacles_root.get_children():
 		if child is Obstacle:
 			child.move_speed = 0.0
+			child.set_physics_process(false)
 
 
 ## Pontuação atual baseada na distância percorrida.

@@ -13,6 +13,10 @@ const GRAVITY := 2600.0
 const JUMP_VELOCITY := -1080.0
 const FAST_FALL_ADD := 900.0
 const FAST_FALL_MIN := 800.0
+## Teto da velocidade de queda: limita o dash aéreo repetido e evita que o
+## jogador atravesse hitboxes (tunneling) ou ganhe velocidade infinita ao
+## repetir o swipe para baixo no ar.
+const MAX_FALL_SPEED := 1500.0
 const SLIDE_DURATION := 0.7
 
 # Limites de velocidade vertical para escolher o quadro da animação de pulo.
@@ -48,8 +52,15 @@ func reset_state() -> void:
 
 
 func set_ground_y(value: float) -> void:
+	var height_above_ground := ground_y - position.y
 	ground_y = value
-	if is_grounded or position.y > ground_y:
+	if is_grounded:
+		position.y = ground_y
+	elif height_above_ground > 0.0:
+		# Preserva a altura em relação ao chão (ex.: redimensionamento da tela
+		# enquanto o personagem está no ar).
+		position.y = ground_y - height_above_ground
+	elif position.y > ground_y:
 		position.y = ground_y
 
 
@@ -73,7 +84,8 @@ func slide() -> bool:
 	if not controls_enabled:
 		return false
 	if not is_grounded:
-		velocity.y = maxf(velocity.y + FAST_FALL_ADD, FAST_FALL_MIN)
+		velocity.y = minf(velocity.y + FAST_FALL_ADD, MAX_FALL_SPEED)
+		velocity.y = maxf(velocity.y, FAST_FALL_MIN)
 		_pending_slide = true
 		return true
 	if is_sliding:
@@ -96,7 +108,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	if not is_grounded:
-		velocity.y += GRAVITY * delta
+		velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL_SPEED)
 		position.y += velocity.y * delta
 		sprite.frame = _jump_frame_for_velocity()
 		if position.y >= ground_y:

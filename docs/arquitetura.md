@@ -119,18 +119,20 @@ Além da velocidade, a partir de `90 s` (`OVERTIME_START`):
 
 ### Persistência
 
-`SaveData` usa `ConfigFile` em `user://save.cfg`, seção `[progress]`, chave `high_score`. O caminho fica em uma variável (`save_path`) para permitir testes com arquivos temporários sem tocar no save real. Falhas de leitura/escrita não interrompem o jogo (apenas aviso no log).
+`SaveData` usa `ConfigFile` em `user://save.cfg`, seção `[progress]`, chave `high_score`. O caminho fica em uma variável (`save_path`) para permitir testes com arquivos temporários sem tocar no save real. A gravação é atômica (`.tmp` + rename) e a leitura valida tipo e faixa do valor (`0` a `999.999.999`), ignorando saves corrompidos/editados sem lançar erro. Falhas de leitura/escrita não interrompem o jogo (apenas aviso no log).
 
 ### Testes
 
-`tests/smoke_test.gd` é uma cena headless que valida 159 verificações:
+`tests/smoke_test.gd` é uma cena headless que valida 182 verificações:
 
-- `SaveData`: novo recorde, empate/valor menor, persistência e recarga.
-- `Player`: pulo, bloqueio de pulo duplo, altura mínima, pouso, escorregão e troca de hitbox, queda acelerada, `freeze()`.
+- `SaveData`: novo recorde, empate/valor menor, persistência e recarga, rejeição de negativo, limite de sanidade, escrita atômica sem `.tmp` residual e tratamento de saves com tipo inválido, `NaN`, infinito, valor gigante e arquivo corrompido.
+- `Player`: pulo, bloqueio de pulo duplo, altura mínima, pouso, escorregão e troca de hitbox, queda acelerada, teto do dash aéreo repetido, preservação da altura ao mudar a linha do chão, `freeze()`.
 - `Obstacle`: tipos, visuais, animações, geometria que garante que escorregar passa sob o pendurado, ficar em pé colide, o pulo cobre os tanques e a hitbox da corda derruba o jogador (teste funcional de colisão só com a corda).
 - `ScrollingBackground`: 6 camadas, primeiro plano mais rápido que o gameplay e ordem de `z_index` preservada mesmo com cópias extras na tela e após rolagem.
-- `ObstacleSpawner`: velocidade, pontuação, limites, primeiros obstáculos, desbloqueios, pesos, aumento contínuo da velocidade sem teto com aceleração de 5 px/s² após 3 min (inclusive após horas de jogo), intervalos da dificuldade máxima, prorrogação após 1 min 30 s (aceleração maior, intervalos mais curtos, chances de 50%/75%/100% para duplos e sequências, duplos no chão espaçados para exigir dash-cancel + novo pulo, sequências cima ↔ baixo e cadência de geração), e `stop()`.
-- Integração da `game.tscn`: estado inicial, HUD, colisão → Game Over → recorde salvo e persistido.
+- `ObstacleSpawner`: velocidade, pontuação, limites, primeiros obstáculos, desbloqueios, pesos, aumento contínuo da velocidade sem teto com aceleração de 5 px/s² após 3 min (inclusive após horas de jogo), intervalos da dificuldade máxima, prorrogação após 1 min 30 s (aceleração maior, intervalos mais curtos, chances de 50%/75%/100% para duplos e sequências, duplos no chão espaçados para exigir dash-cancel + novo pulo, sequências cima ↔ baixo e cadência de geração), e `stop()` (incluindo pausa do processamento dos obstáculos).
+- Integração da `game.tscn`: estado inicial, HUD, reset de toque ao perder foco, colisão → Game Over → pontuação final no HUD e no painel, recorde salvo e persistido.
+
+`tests/stress_test.gd` simula 10 minutos na prorrogação completa (36.000 passos de física, 398 ondas) e verifica que o número de obstáculos vivos fica limitado (máximo observado: 7), que todos são liberados após sair da tela e que velocidade/pontuação evoluem corretamente.
 
 ## Decisões que facilitam as próximas etapas
 

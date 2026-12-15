@@ -27,6 +27,7 @@ var _pointer_down: bool = false
 var _pointer_index: int = NO_POINTER_INDEX
 var _pointer_start: Vector2 = Vector2.ZERO
 var _pointer_consumed: bool = false
+var _leaving: bool = false
 
 
 func _ready() -> void:
@@ -125,9 +126,7 @@ func _end_pointer(position: Vector2) -> void:
 				player.jump()
 			else:
 				player.slide()
-	_pointer_down = false
-	_pointer_index = NO_POINTER_INDEX
-	_pointer_consumed = false
+	_reset_pointer()
 
 
 func _on_obstacle_spawned(obstacle: Obstacle) -> void:
@@ -139,24 +138,49 @@ func _on_player_hit() -> void:
 		return
 	score = spawner.get_score()
 	state = State.GAME_OVER
-	_pointer_down = false
-	_pointer_index = NO_POINTER_INDEX
+	_reset_pointer()
 
 	spawner.stop()
 	background.scroll_speed = 0.0
 	player.freeze()
 
 	var is_new_record := SaveData.submit_score(score)
+	hud.set_score(score)
 	hud.set_high_score(SaveData.high_score)
 	game_over.show_result(score, SaveData.high_score, is_new_record)
 
 
 func _on_restart_requested() -> void:
-	get_tree().reload_current_scene()
+	if _leaving:
+		return
+	_leaving = true
+	var err := get_tree().reload_current_scene()
+	if err != OK:
+		_leaving = false
+		push_error("Não foi possível reiniciar a partida (erro %d)." % err)
 
 
 func _on_menu_requested() -> void:
-	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+	if _leaving:
+		return
+	_leaving = true
+	var err := get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+	if err != OK:
+		_leaving = false
+		push_error("Não foi possível abrir o menu principal (erro %d)." % err)
+
+
+func _reset_pointer() -> void:
+	_pointer_down = false
+	_pointer_index = NO_POINTER_INDEX
+	_pointer_consumed = false
+
+
+func _notification(what: int) -> void:
+	# Se o app perder o foco com o dedo na tela, o evento de soltar pode nunca
+	# chegar; limpar o estado evita que os controles fiquem travados.
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_reset_pointer()
 
 
 func _on_viewport_resized() -> void:
@@ -168,7 +192,7 @@ func _update_layout() -> void:
 	_ground_y = view_size.y - GameConfig.GROUND_BOTTOM_MARGIN
 
 	if player != null:
-		player.position = Vector2(_player_x(view_size.x), _ground_y)
+		player.position.x = _player_x(view_size.x)
 		player.set_ground_y(_ground_y)
 
 	if spawner != null:

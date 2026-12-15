@@ -47,6 +47,12 @@ func _remove_file(path: String) -> void:
 		DirAccess.remove_absolute(abs_path)
 
 
+func _write_save_value(path: String, value: Variant) -> void:
+	var config := ConfigFile.new()
+	config.set_value("progress", "high_score", value)
+	config.save(path)
+
+
 func _test_save_data() -> void:
 	print("SaveData")
 	var original_path := SaveData.save_path
@@ -69,10 +75,57 @@ func _test_save_data() -> void:
 	SaveData.high_score = 0
 	SaveData.load_data()
 	_check(SaveData.high_score == 450, "recorde atualizado persistido")
+	_check(not FileAccess.file_exists(SAVE_TEST_PATH + ".tmp"), "save atômico não deixa arquivo temporário")
+	_check(not SaveData.submit_score(-10), "pontuação negativa é rejeitada")
+	_check(SaveData.high_score == 450, "pontuação negativa não altera o recorde")
+
+	# Saves corrompidos ou editados não devem lançar erro nem virar recorde.
+	_write_save_value(SAVE_TEST_PATH, [1, 2])
+	SaveData.high_score = 999
+	SaveData.load_data()
+	_check(SaveData.high_score == 0, "save com tipo inválido (lista) é ignorado sem erro")
+	_write_save_value(SAVE_TEST_PATH, "123")
+	SaveData.high_score = 999
+	SaveData.load_data()
+	_check(SaveData.high_score == 0, "save com string é ignorado")
+	_write_save_value(SAVE_TEST_PATH, true)
+	SaveData.high_score = 999
+	SaveData.load_data()
+	_check(SaveData.high_score == 0, "save com booleano é ignorado")
+	_write_save_value(SAVE_TEST_PATH, NAN)
+	SaveData.high_score = 999
+	SaveData.load_data()
+	_check(SaveData.high_score == 0, "save com NaN é ignorado")
+	_write_save_value(SAVE_TEST_PATH, INF)
+	SaveData.high_score = 999
+	SaveData.load_data()
+	_check(SaveData.high_score == 0, "save com infinito é ignorado")
+	_write_save_value(SAVE_TEST_PATH, -50)
+	SaveData.high_score = 999
+	SaveData.load_data()
+	_check(SaveData.high_score == 0, "save com valor negativo é ignorado")
+	_write_save_value(SAVE_TEST_PATH, SaveData.MAX_HIGH_SCORE + 1)
+	SaveData.high_score = 999
+	SaveData.load_data()
+	_check(SaveData.high_score == 0, "save acima do limite de sanidade é ignorado")
+	_write_save_value(SAVE_TEST_PATH, 1e300)
+	SaveData.high_score = 999
+	SaveData.load_data()
+	_check(SaveData.high_score == 0, "save com valor gigante é ignorado")
+	var bad_file := FileAccess.open(SAVE_TEST_PATH, FileAccess.WRITE)
+	if bad_file != null:
+		bad_file.store_string("isto não é um config válido {{{")
+		bad_file.close()
+	SaveData.high_score = 999
+	SaveData.load_data()
+	_check(SaveData.high_score == 0, "arquivo de save corrompido cai no padrão sem travar")
+	_check(SaveData.submit_score(SaveData.MAX_HIGH_SCORE + 1000), "pontuação acima do limite é limitada")
+	_check(SaveData.high_score == SaveData.MAX_HIGH_SCORE, "recorde respeita o limite de sanidade")
 
 	SaveData.save_path = original_path
 	SaveData.high_score = original_score
 	_remove_file(SAVE_TEST_PATH)
+	_remove_file(SAVE_TEST_PATH + ".tmp")
 
 
 func _test_player() -> void:
@@ -132,6 +185,47 @@ func _test_player() -> void:
 		await get_tree().physics_frame
 		frames += 1
 	_check(not player.is_sliding and not player.standing_shape.disabled, "escorregão após pouso termina e restaura a hitbox")
+
+	# Dash aéreo repetido respeita o teto de velocidade (evita tunneling/exploit).
+	player.jump()
+	await get_tree().physics_frame
+	for i in 12:
+		player.slide()
+	_check(
+		player.velocity.y <= Player.MAX_FALL_SPEED + 0.001,
+		"dash aéreo repetido respeita o teto de velocidade (%.0f px/s)" % player.velocity.y
+	)
+	_check(player.velocity.y >= Player.FAST_FALL_MIN, "dash aéreo continua acelerando a queda dentro do limite")
+	frames = 0
+	while not player.is_grounded and frames < 240:
+		await get_tree().physics_frame
+		frames += 1
+	_check(player.is_grounded, "pousa após dash com velocidade limitada")
+	frames = 0
+	while player.is_sliding and frames < 180:
+		await get_tree().physics_frame
+		frames += 1
+
+	# Mudar a linha do chão no ar preserva a altura em relação ao chão.
+	player.jump()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var height_before: float = player.ground_y - player.position.y
+	player.set_ground_y(702.0)
+	_check(
+		is_equal_approx(player.ground_y - player.position.y, height_before),
+		"mudar a linha do chão no ar preserva a altura do jogador"
+	)
+	player.set_ground_y(602.0)
+	frames = 0
+	while not player.is_grounded and frames < 240:
+		await get_tree().physics_frame
+		frames += 1
+	frames = 0
+	while player.is_sliding and frames < 180:
+		await get_tree().physics_frame
+		frames += 1
+	_check(player.is_grounded and absf(player.position.y - 602.0) < 0.01, "pousa no chão após redimensionamento")
 
 	player.freeze()
 	_check(not player.controls_enabled, "freeze desativa controles")
@@ -612,10 +706,15 @@ func _test_spawner() -> void:
 	spawner.stop()
 	_check(not spawner.enabled, "stop desativa o gerador")
 	var all_stopped := true
+	var all_paused := true
 	for obstacle in root.get_children():
-		if obstacle is Obstacle and not is_zero_approx(obstacle.move_speed):
-			all_stopped = false
+		if obstacle is Obstacle:
+			if not is_zero_approx(obstacle.move_speed):
+				all_stopped = false
+			if obstacle.is_physics_processing():
+				all_paused = false
 	_check(all_stopped, "stop imobiliza obstáculos existentes")
+	_check(all_paused, "stop pausa o processamento dos obstáculos")
 
 	spawner.queue_free()
 	root.queue_free()
@@ -641,6 +740,12 @@ func _test_game_integration() -> void:
 	_check(game.background.scroll_speed > 0.0, "cenário em movimento")
 	_check(game.hud.score_label.text.contains("000000"), "HUD mostra pontuação inicial")
 
+	# Perda de foco no meio de um toque não pode deixar o estado preso.
+	game._begin_pointer(Vector2(400.0, 300.0), 3)
+	_check(game._pointer_down, "toque é registrado")
+	game._notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	_check(not game._pointer_down and game._pointer_index == game.NO_POINTER_INDEX, "perda de foco limpa o estado do toque")
+
 	# Simula distância e posiciona uma rocha sobre o jogador.
 	game.spawner.distance = 500.0
 	var obstacle_scene: PackedScene = preload("res://scenes/prefabs/obstacle.tscn")
@@ -660,6 +765,7 @@ func _test_game_integration() -> void:
 	_check(SaveData.high_score == game.score, "recorde salvo ao fim da partida")
 	_check(game.game_over.new_record_label.visible, "aviso de novo recorde exibido")
 	_check(game.game_over.score_label.text.contains(str(game.score)), "Game Over mostra a pontuação final")
+	_check(game.hud.score_label.text.contains(str(game.score)), "HUD mostra a pontuação final")
 	_check(game.hud.best_label.text.contains("%06d" % game.score), "HUD atualizado com o recorde")
 
 	var saved_score: int = game.score

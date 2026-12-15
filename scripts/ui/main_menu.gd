@@ -8,6 +8,8 @@ const MENU_SCROLL_SPEED := 180.0
 @onready var high_score_label: Label = $UI/Root/Center/MenuBox/HighScoreLabel
 @onready var start_button: Button = $UI/Root/Center/MenuBox/StartButton
 
+var _starting: bool = false
+
 
 func _ready() -> void:
 	background.scroll_speed = MENU_SCROLL_SPEED
@@ -27,4 +29,10 @@ func _layout() -> void:
 
 
 func _on_start_pressed() -> void:
-	get_tree().change_scene_to_file("res://scenes/game.tscn")
+	if _starting:
+		return
+	_starting = true
+	var err := get_tree().change_scene_to_file("res://scenes/game.tscn")
+	if err != OK:
+		_starting = false
+		push_error("Não foi possível abrir a cena de jogo (erro %d)." % err)

@@ -54,13 +54,14 @@ Deslizar para baixo no ar acelera a queda e já inicia o escorregão ao pousar.
 
 ## Testes
 
-Os testes de fumaça rodam sem interface gráfica e cobrem salvamento do recorde, movimentação do jogador, geometria dos obstáculos, geração procedural e integração da cena de jogo:
+Os testes rodam sem interface gráfica. O `smoke_test` cobre salvamento do recorde (incluindo saves inválidos/corrompidos e escrita atômica), movimentação do jogador, limites do dash, geometria dos obstáculos, geração procedural e integração da cena de jogo. O `stress_test` simula 10 minutos de partida para verificar geração/liberação de obstáculos:
 
 ```bash
 godot --headless --path . res://tests/smoke_test.tscn
+godot --headless --path . res://tests/stress_test.tscn
 ```
 
-A saída termina com `Testes concluídos: N verificações, nenhuma falha.`
+A saída termina com `Testes concluídos: N verificações, nenhuma falha.` (ou `Estresse concluído: ...`).
 
 ## Estrutura do projeto
 
@@ -76,7 +77,7 @@ bazooka/
 │       ├── obstacles/     # Rochas, atirador, tanques e soldado pendurado
 │       ├── player/        # Quadros de corrida, escorregão e pulo
 │       └── ui/            # Ícone do aplicativo
-├── docs/                  # Proposta, arquitetura, assets e roadmap
+├── docs/                  # Proposta, arquitetura, assets, roadmap e auditoria
 ├── scenes/
 │   ├── main_menu.tscn     # Cena principal
 │   ├── game.tscn          # Partida
@@ -89,7 +90,7 @@ bazooka/
 │   ├── player/            # Controle do personagem
 │   ├── ui/                # Menu, HUD e Game Over
 │   └── world/             # Cenário com paralaxe
-├── tests/                 # Testes de fumaça headless
+├── tests/                 # Testes de fumaça e de estresse headless
 ├── tools/                 # Extração de assets e geração de animações
 ├── project.godot
 └── .gitignore
@@ -101,6 +102,7 @@ bazooka/
 - [Arquitetura e decisões técnicas](docs/arquitetura.md)
 - [Inventário e pipeline de assets](docs/assets.md)
 - [Roadmap por etapas](docs/roadmap.md)
+- [Auditoria de segurança, performance e estabilidade](docs/auditoria.md)
 
 ## Git
 
