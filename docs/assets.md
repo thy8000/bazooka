@@ -110,7 +110,7 @@ godot --headless --path . --script res://tools/generate_audio.gd
 godot --headless --path . --import
 ```
 
-Os arquivos são **provisórios** e **equalizados na geração**: `tools/generate_audio.gd` normaliza a maioria das faixas para RMS `0,15` e os sons mais discretos — dash, clique e quase/no limite — para RMS `0,11`, todos com teto de pico `0,85` e sem saturação. Pulo, dash, clique e quase/no limite usam seno/triangular com ataques e releases suaves, ruído bem filtrado e passa-baixa para não soar estourados; os SFX são importados como PCM (`compress/mode=0`) e as músicas em QOA. Podem ser substituídos por sons licenciados ou produzidos sob medida mantendo os mesmos nomes e caminhos — nesse caso, equalize os novos arquivos também (o `AudioManager` usa `-4 dB` para SFX e `-12 dB` para música, sem overrides por som).
+Os arquivos são **provisórios** e **equalizados na geração**: `tools/generate_audio.gd` normaliza a maioria das faixas para RMS `0,15`, clique e quase/no limite para RMS `0,11` e o dash para RMS `0,06`, todos com teto de pico `0,85` e sem saturação. Pulo, dash, clique e quase/no limite usam seno/triangular com ataques e releases suaves, ruído bem filtrado e passa-baixa para não soar estourados; os SFX são importados como PCM (`compress/mode=0`) e as músicas em QOA. Podem ser substituídos por sons licenciados ou produzidos sob medida mantendo os mesmos nomes e caminhos — nesse caso, equalize os novos arquivos também (o `AudioManager` usa `-4 dB` para SFX e `-12 dB` para música, sem overrides por som).
 
 ## Observações e pendências de arte
 

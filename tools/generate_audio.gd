@@ -20,8 +20,10 @@ const PEAK := 0.85
 ## pulo/clique/novo recorde bem mais altos que os demais).
 const TARGET_RMS := 0.15
 ## Alvo mais baixo para sons que precisam ficar mais discretos/suaves
-## (dash, clique e quase/no limite), evitando que se destaquem no mix.
+## (clique e quase/no limite), evitando que se destaquem no mix.
 const SOFT_RMS := 0.11
+## Dash ainda mais discreto que os demais sons suaves.
+const DASH_RMS := 0.06
 
 ## Acordes usados nas músicas: nota do baixo e tríade (em MIDI).
 const CHORDS := {
@@ -47,7 +49,7 @@ func _init() -> void:
 func _generate_sfx() -> void:
 	_write_wav("%s/jump.wav" % SFX_DIR, _make_jump())
 	_write_wav("%s/slide.wav" % SFX_DIR, _make_slide())
-	_write_wav("%s/dash.wav" % SFX_DIR, _make_dash(), SOFT_RMS)
+	_write_wav("%s/dash.wav" % SFX_DIR, _make_dash(), DASH_RMS)
 	_write_wav("%s/land.wav" % SFX_DIR, _make_land())
 	_write_wav("%s/hit.wav" % SFX_DIR, _make_hit())
 	_write_wav("%s/near_miss.wav" % SFX_DIR, _make_near_miss(), SOFT_RMS)
