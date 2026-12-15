@@ -223,7 +223,15 @@ func _test_audio_manager() -> void:
 		"pulo tem volume reduzido em relação aos outros efeitos"
 	)
 	_check(
-		AudioManager.get_sfx_volume_db(&"click") == AudioManager.SFX_VOLUME_DB,
+		AudioManager.get_sfx_volume_db(&"dash") < AudioManager.get_sfx_volume_db(&"slide"),
+		"dash tem volume reduzido em relação aos outros efeitos"
+	)
+	_check(
+		AudioManager.get_sfx_volume_db(&"click") < AudioManager.get_sfx_volume_db(&"slide"),
+		"clique tem volume reduzido em relação aos outros efeitos"
+	)
+	_check(
+		AudioManager.get_sfx_volume_db(&"slide") == AudioManager.SFX_VOLUME_DB,
 		"efeitos sem ajuste usam o volume padrão"
 	)
 	_check(

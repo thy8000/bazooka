@@ -33,10 +33,13 @@ const MUSIC_TRACKS := {
 const SFX_POOL_SIZE := 8
 const SFX_VOLUME_DB := -4.0
 const MUSIC_VOLUME_DB := -12.0
-## Ajustes pontuais de volume (dB) por som/faixa. O pulo provisório ficou
-## alto demais (estourado) e a música do menu mais baixa que a da corrida.
+## Ajustes pontuais de volume (dB) por som/faixa. Pulo, dash e clique
+## provisórios ficaram altos demais (estourados); a música do menu estava
+## mais baixa que a da corrida.
 const SFX_VOLUME_OVERRIDES := {
 	&"jump": -9.0,
+	&"dash": -9.0,
+	&"click": -10.0,
 }
 const MUSIC_VOLUME_OVERRIDES := {
 	&"menu": -7.0,
