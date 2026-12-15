@@ -22,7 +22,7 @@ Objetivo: fazer o jogo "responder" melhor ao toque, com som, impacto visual, pau
   - `tools/generate_audio.gd` sintetiza WAVs 16-bit mono (22.050 Hz) de forma reproduzível, sem licenças de terceiros:
     - SFX: `jump`, `slide`, `dash`, `land`, `hit`, `near_miss`, `new_record`, `click`.
     - Músicas em loop: `menu_theme` e `run_theme`.
-  - Autoload `AudioManager` (`scripts/autoload/audio_manager.gd`): pool fixo de 8 `AudioStreamPlayer` para SFX, player dedicado para música com fade-in, troca de faixa sem estourar, pausa lógica no Game Over e som de clique nos botões. Volumes ajustáveis por som/faixa (`SFX_VOLUME_OVERRIDES`/`MUSIC_VOLUME_OVERRIDES`): pulo, dash e clique em `-12 dB` e música do menu mais alta que a da corrida.
+  - Autoload `AudioManager` (`scripts/autoload/audio_manager.gd`): pool fixo de 8 `AudioStreamPlayer` para SFX, player dedicado para música com fade-in, troca de faixa sem estourar, pausa lógica no Game Over e som de clique nos botões. Volumes ajustáveis por som/faixa (`SFX_VOLUME_OVERRIDES`/`MUSIC_VOLUME_OVERRIDES`): pulo, dash e clique em `-15 dB` e música do menu mais alta que a da corrida.
   - Em execuções headless (testes/CI) os arquivos são carregados e validados, mas a saída física não é iniciada (o driver Dummy segura playbacks em loop até o encerramento).
   - Os arquivos podem ser substituídos por sons licenciados mantendo os mesmos nomes/caminhos.
 - [x] **Feedback visual e tátil**
