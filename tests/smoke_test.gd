@@ -315,6 +315,114 @@ func _test_spawner() -> void:
 	_check(late_avg < early_avg * 0.7, "intervalo médio no fim é bem menor que no início (%.2f s vs %.2f s)" % [late_avg, early_avg])
 	_check(spawner.GAP_MIN_END >= 0.85, "intervalo mínimo final ainda permite pulo completo")
 
+	# Prorrogação (depois de 3 minutos): velocidade volta a subir, intervalos
+	# ficam mais curtos e podem surgir obstáculos extras na mesma onda.
+	spawner.elapsed = spawner.OVERTIME_START - 0.1
+	spawner._physics_process(0.1)
+	_check(is_equal_approx(spawner.current_speed, spawner.MAX_SPEED), "prorrogação começa no teto anterior")
+	_check(is_zero_approx(spawner.get_companion_chance()), "sem obstáculos extras antes de 3 minutos")
+
+	spawner.elapsed = 240.0
+	spawner._physics_process(0.0)
+	_check(
+		spawner.current_speed > spawner.MAX_SPEED and spawner.current_speed < spawner.OVERTIME_MAX_SPEED,
+		"velocidade volta a subir após 3 minutos (%.0f px/s aos 4 min)" % spawner.current_speed
+	)
+	_check(
+		is_equal_approx(spawner.current_speed, spawner.MAX_SPEED + 60.0 * spawner.OVERTIME_SPEED_ACCELERATION),
+		"aceleração da prorrogação aplicada corretamente"
+	)
+
+	spawner.elapsed = spawner.OVERTIME_START + 1000.0
+	spawner._physics_process(0.0)
+	_check(is_equal_approx(spawner.current_speed, spawner.OVERTIME_MAX_SPEED), "prorrogação respeita o novo teto de %.0f px/s" % spawner.OVERTIME_MAX_SPEED)
+	_check(spawner.OVERTIME_MAX_SPEED > spawner.MAX_SPEED, "prorrogação aumenta o teto de velocidade")
+
+	var overtime_min := 1000.0
+	var overtime_max := 0.0
+	var overtime_sum := 0.0
+	for i in 300:
+		var interval := spawner._next_interval()
+		overtime_min = minf(overtime_min, interval)
+		overtime_max = maxf(overtime_max, interval)
+		overtime_sum += interval
+	var overtime_avg := overtime_sum / 300.0
+	_check(
+		overtime_min >= spawner.OVERTIME_GAP_MIN - 0.001 and overtime_max <= spawner.OVERTIME_GAP_MAX + 0.001,
+		"intervalos da prorrogação dentro da faixa final (%.2f–%.2f s)" % [spawner.OVERTIME_GAP_MIN, spawner.OVERTIME_GAP_MAX]
+	)
+	_check(overtime_avg < late_avg * 0.85, "intervalo médio da prorrogação é menor que o do teto anterior (%.2f s vs %.2f s)" % [overtime_avg, late_avg])
+	_check(spawner.OVERTIME_GAP_MIN >= 0.7, "intervalo mínimo da prorrogação continua humanamente possível")
+
+	_check(
+		is_equal_approx(spawner.get_companion_chance(), spawner.OVERTIME_COMPANION_MAX_CHANCE),
+		"chance de obstáculo extra satura em %.0f%%" % (spawner.OVERTIME_COMPANION_MAX_CHANCE * 100.0)
+	)
+	spawner.elapsed = spawner.OVERTIME_START + spawner.OVERTIME_COMPANION_RAMP * 0.5
+	_check(
+		is_equal_approx(spawner.get_companion_chance(), spawner.OVERTIME_COMPANION_MAX_CHANCE * 0.5),
+		"chance de obstáculo extra cresce com o tempo"
+	)
+
+	# Antes da prorrogação, cada onda gera exatamente um obstáculo.
+	var early_root := Node2D.new()
+	add_child(early_root)
+	var early_spawner: ObstacleSpawner = preload("res://scripts/game/obstacle_spawner.gd").new()
+	early_spawner.obstacle_scene = preload("res://scenes/prefabs/obstacle.tscn")
+	add_child(early_spawner)
+	early_spawner.set_physics_process(false)
+	early_spawner.start(early_root, 602.0, 1280.0)
+	early_spawner._rng.seed = 1234
+	early_spawner.elapsed = 60.0
+	early_spawner.current_speed = early_spawner._speed_at(early_spawner.elapsed)
+	for i in 40:
+		early_spawner._spawn_obstacle()
+	_check(early_root.get_child_count() == 40, "antes de 3 minutos cada onda gera um único obstáculo")
+	early_spawner.queue_free()
+	early_root.queue_free()
+
+	# Na prorrogação, algumas ondas trazem um obstáculo extra (rocha/atirador)
+	# logo atrás do principal.
+	var overtime_root := Node2D.new()
+	add_child(overtime_root)
+	var overtime_spawner: ObstacleSpawner = preload("res://scripts/game/obstacle_spawner.gd").new()
+	overtime_spawner.obstacle_scene = preload("res://scenes/prefabs/obstacle.tscn")
+	add_child(overtime_spawner)
+	overtime_spawner.set_physics_process(false)
+	overtime_spawner.start(overtime_root, 602.0, 1280.0)
+	overtime_spawner._rng.seed = 4321
+	overtime_spawner.elapsed = spawner.OVERTIME_START + spawner.OVERTIME_COMPANION_RAMP
+	overtime_spawner.current_speed = overtime_spawner._speed_at(overtime_spawner.elapsed)
+	overtime_spawner.distance = 999999.0
+	var waves := 40
+	var emitted := [0]
+	overtime_spawner.obstacle_spawned.connect(func(_obstacle: Obstacle) -> void: emitted[0] += 1)
+	for i in waves:
+		overtime_spawner._spawn_obstacle()
+	var spawned_count := overtime_root.get_child_count()
+	_check(spawned_count > waves, "prorrogação gera obstáculos extras (%d obstáculos em %d ondas)" % [spawned_count, waves])
+	_check(emitted[0] == spawned_count, "sinal emitido para todos os obstáculos, inclusive extras")
+
+	var companions := 0
+	var extra_types_ok := true
+	var extra_positions_ok := true
+	for child in overtime_root.get_children():
+		if child is Obstacle:
+			var offset: float = child.position.x - overtime_spawner._spawn_x
+			if offset > 0.0:
+				companions += 1
+				if not overtime_spawner.COMPANION_TYPES.has(child.type_id):
+					extra_types_ok = false
+				if offset < overtime_spawner.COMPANION_OFFSET_MIN - 0.01 or offset > overtime_spawner.COMPANION_OFFSET_MAX + 0.01:
+					extra_positions_ok = false
+			if absf(child.position.y - 602.0) > 0.01:
+				extra_positions_ok = false
+	_check(companions == spawned_count - waves, "quantidade de obstáculos extras confere (%d)" % companions)
+	_check(extra_types_ok, "obstáculos extras usam apenas rochas ou atirador")
+	_check(extra_positions_ok, "obstáculos extras ficam alinhados ao chão e próximos do principal")
+	overtime_spawner.queue_free()
+	overtime_root.queue_free()
+
 	spawner.stop()
 	_check(not spawner.enabled, "stop desativa o gerador")
 	var all_stopped := true

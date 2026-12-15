@@ -16,6 +16,21 @@ const GAP_MIN_END := 0.9
 const GAP_MAX_START := 2.4
 const GAP_MAX_END := 1.15
 
+## Prorrogação: a partir de 3 minutos a velocidade volta a subir, os
+## intervalos entre obstáculos ficam mais curtos e podem surgir obstáculos
+## extras junto de cada onda, deixando o jogo progressivamente mais difícil.
+const OVERTIME_START := 180.0
+const OVERTIME_SPEED_ACCELERATION := 4.0
+const OVERTIME_MAX_SPEED := 1750.0
+const OVERTIME_GAP_RAMP := 240.0
+const OVERTIME_GAP_MIN := 0.74
+const OVERTIME_GAP_MAX := 0.92
+const OVERTIME_COMPANION_RAMP := 300.0
+const OVERTIME_COMPANION_MAX_CHANCE := 0.55
+const COMPANION_OFFSET_MIN := 48.0
+const COMPANION_OFFSET_MAX := 72.0
+const COMPANION_TYPES: Array[String] = ["rock_a", "rock_b", "shooter"]
+
 const UNLOCK_SHOOTER := 60
 const UNLOCK_HANGING := 160
 const UNLOCK_TANK := 320
@@ -100,7 +115,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	elapsed += delta
-	current_speed = minf(MAX_SPEED, BASE_SPEED + elapsed * SPEED_ACCELERATION)
+	current_speed = _speed_at(elapsed)
 	distance += current_speed * delta
 
 	if obstacles_root != null:
@@ -114,17 +129,49 @@ func _physics_process(delta: float) -> void:
 		_spawn_timer = _next_interval()
 
 
+## Velocidade da corrida ao longo do tempo. Até 3 minutos segue a rampa
+## original (com teto em MAX_SPEED); depois entra na prorrogação e volta a
+## acelerar até OVERTIME_MAX_SPEED.
+func _speed_at(time: float) -> float:
+	if time <= OVERTIME_START:
+		return minf(MAX_SPEED, BASE_SPEED + time * SPEED_ACCELERATION)
+	return minf(OVERTIME_MAX_SPEED, MAX_SPEED + (time - OVERTIME_START) * OVERTIME_SPEED_ACCELERATION)
+
+
+## Chance (0 a 1) de surgir um obstáculo extra ao lado do principal.
+## Começa em zero e cresce gradualmente depois dos 3 minutos.
+func get_companion_chance() -> float:
+	if elapsed < OVERTIME_START:
+		return 0.0
+	var overtime := clampf((elapsed - OVERTIME_START) / OVERTIME_COMPANION_RAMP, 0.0, 1.0)
+	return overtime * OVERTIME_COMPANION_MAX_CHANCE
+
+
 func _spawn_obstacle() -> void:
 	if obstacle_scene == null or obstacles_root == null:
 		return
+	var obstacle := _create_obstacle(_pick_type(), _spawn_x)
+	if obstacle == null:
+		return
+
+	var companion_chance := get_companion_chance()
+	if companion_chance > 0.0 and _rng.randf() < companion_chance:
+		var companion_type: String = COMPANION_TYPES[_rng.randi_range(0, COMPANION_TYPES.size() - 1)]
+		var offset := _rng.randf_range(COMPANION_OFFSET_MIN, COMPANION_OFFSET_MAX)
+		_create_obstacle(companion_type, _spawn_x + offset)
+
+	_spawn_count += 1
+
+
+func _create_obstacle(type_id: String, start_x: float) -> Obstacle:
 	var obstacle := obstacle_scene.instantiate() as Obstacle
 	if obstacle == null:
 		push_error("A cena de obstáculo precisa ter o script Obstacle na raiz.")
-		return
+		return null
 	obstacles_root.add_child(obstacle)
-	obstacle.setup(_pick_type(), _ground_y, _spawn_x, current_speed)
-	_spawn_count += 1
+	obstacle.setup(type_id, _ground_y, start_x, current_speed)
 	obstacle_spawned.emit(obstacle)
+	return obstacle
 
 
 func _pick_type() -> String:
@@ -158,7 +205,14 @@ func _pick_type() -> String:
 
 
 func _next_interval() -> float:
-	var difficulty := clampf(elapsed / RAMP_DURATION, 0.0, 1.0)
-	var min_gap := lerpf(GAP_MIN_START, GAP_MIN_END, difficulty)
-	var max_gap := lerpf(GAP_MAX_START, GAP_MAX_END, difficulty)
+	var min_gap: float
+	var max_gap: float
+	if elapsed <= OVERTIME_START:
+		var difficulty := clampf(elapsed / RAMP_DURATION, 0.0, 1.0)
+		min_gap = lerpf(GAP_MIN_START, GAP_MIN_END, difficulty)
+		max_gap = lerpf(GAP_MAX_START, GAP_MAX_END, difficulty)
+	else:
+		var overtime := clampf((elapsed - OVERTIME_START) / OVERTIME_GAP_RAMP, 0.0, 1.0)
+		min_gap = lerpf(GAP_MIN_END, OVERTIME_GAP_MIN, overtime)
+		max_gap = lerpf(GAP_MAX_END, OVERTIME_GAP_MAX, overtime)
 	return _rng.randf_range(min_gap, max_gap)

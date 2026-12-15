@@ -12,7 +12,7 @@ O **MVP jogável** está implementado e testado localmente:
 - Personagem controlável com animações de corrida, pulo e escorregão.
 - Controles por gestos de toque (swipe) e teclado para desenvolvimento.
 - Cenário com rolagem contínua e paralaxe em 6 camadas.
-- Geração procedural de obstáculos com dificuldade crescente.
+- Geração procedural de obstáculos com dificuldade crescente e uma prorrogação após 3 minutos (velocidade volta a subir, intervalos encurtam e podem surgir obstáculos extras).
 - Colisões e tela de Game Over.
 - Pontuação por distância e salvamento local do recorde.
 - Reinício da partida e volta ao menu.

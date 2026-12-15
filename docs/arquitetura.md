@@ -100,19 +100,28 @@ Definidas em `obstacle_spawner.gd`:
 - Pesos: rochas `3.0` cada, atirador `2.2`, pendurado `2.4`, tanque `1.5`, tanque com soldado `1.1`.
 - No Game Over, o spawner para e imobiliza os obstáculos existentes; o jogador é congelado; a pontuação é enviada ao `SaveData`.
 
+#### Prorrogação (após 3 minutos)
+
+A partir de `180 s` (`OVERTIME_START`) a partida sai do patamar e volta a escalar:
+
+- **Velocidade:** volta a subir a `4 px/s²` do teto de `1200 px/s` até `1750 px/s` (`OVERTIME_MAX_SPEED`), alcançado por volta de `5 min 18 s`.
+- **Intervalos:** continuam encurtando ao longo de `240 s` até `0,74–0,92 s` (piso atingido por volta de `7 min`). O mínimo de `0,74 s` ainda é possível com pulo e queda acelerada (swipe para baixo no ar).
+- **Obstáculos extras:** a chance de surgir um obstáculo adicional na mesma onda cresce de `0%` até `55%` ao longo de `300 s` (saturada por volta de `8 min`). O extra é sempre uma rocha ou o soldado atirador, posicionado de `48` a `72 px` atrás do principal — um grupo que continua sendo vencível com um pulo bem cronometrado.
+- Depois de todos os tetos, a dificuldade permanece no nível máximo: velocidade `1750 px/s`, intervalos `0,74–0,92 s` e `55%` de chance de obstáculo extra.
+
 ### Persistência
 
 `SaveData` usa `ConfigFile` em `user://save.cfg`, seção `[progress]`, chave `high_score`. O caminho fica em uma variável (`save_path`) para permitir testes com arquivos temporários sem tocar no save real. Falhas de leitura/escrita não interrompem o jogo (apenas aviso no log).
 
 ### Testes
 
-`tests/smoke_test.gd` é uma cena headless que valida 117 verificações:
+`tests/smoke_test.gd` é uma cena headless que valida 134 verificações:
 
 - `SaveData`: novo recorde, empate/valor menor, persistência e recarga.
 - `Player`: pulo, bloqueio de pulo duplo, altura mínima, pouso, escorregão e troca de hitbox, queda acelerada, `freeze()`.
 - `Obstacle`: tipos, visuais, animações, e a geometria que garante que escorregar passa sob o pendurado, ficar em pé colide e o pulo cobre os tanques.
 - `ScrollingBackground`: 6 camadas, primeiro plano mais rápido que o gameplay e ordem de `z_index` preservada mesmo com cópias extras na tela e após rolagem.
-- `ObstacleSpawner`: velocidade, pontuação, limites, primeiros obstáculos, desbloqueios, pesos, teto de velocidade e intervalos da dificuldade máxima, e `stop()`.
+- `ObstacleSpawner`: velocidade, pontuação, limites, primeiros obstáculos, desbloqueios, pesos, teto de velocidade e intervalos da dificuldade máxima, prorrogação após 3 minutos (nova aceleração, intervalos mais curtos e obstáculos extras), e `stop()`.
 - Integração da `game.tscn`: estado inicial, HUD, colisão → Game Over → recorde salvo e persistido.
 
 ## Decisões que facilitam as próximas etapas
