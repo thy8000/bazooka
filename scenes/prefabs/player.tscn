@@ -1,0 +1,30 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/player.gd" id="1_script"]
+[ext_resource type="SpriteFrames" path="res://assets/animations/player_frames.tres" id="2_frames"]
+
+[sub_resource type="RectangleShape2D" id="StandingShape_rect"]
+size = Vector2(46, 86)
+
+[sub_resource type="RectangleShape2D" id="SlidingShape_rect"]
+size = Vector2(96, 38)
+
+[node name="Player" type="CharacterBody2D"]
+collision_layer = 1
+collision_mask = 0
+script = ExtResource("1_script")
+
+[node name="Sprite" type="AnimatedSprite2D" parent="."]
+sprite_frames = ExtResource("2_frames")
+animation = &"run"
+autoplay = "run"
+offset = Vector2(0, -69)
+
+[node name="StandingShape" type="CollisionShape2D" parent="."]
+position = Vector2(0, -43)
+shape = SubResource("StandingShape_rect")
+
+[node name="SlidingShape" type="CollisionShape2D" parent="."]
+position = Vector2(12, -19)
+shape = SubResource("SlidingShape_rect")
+disabled = true

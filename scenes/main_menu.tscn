@@ -1,0 +1,179 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1_script"]
+[ext_resource type="SpriteFrames" path="res://assets/animations/player_frames.tres" id="2_frames"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/scrolling_background.tscn" id="3_background"]
+
+[sub_resource type="StyleBoxFlat" id="BtnGreenNormal"]
+content_margin_left = 26.0
+content_margin_top = 14.0
+content_margin_right = 26.0
+content_margin_bottom = 14.0
+bg_color = Color(0.29, 0.52, 0.18, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.13, 0.25, 0.08, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+
+[sub_resource type="StyleBoxFlat" id="BtnGreenHover"]
+content_margin_left = 26.0
+content_margin_top = 14.0
+content_margin_right = 26.0
+content_margin_bottom = 14.0
+bg_color = Color(0.36, 0.63, 0.23, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(1, 0.82, 0.3, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+
+[sub_resource type="StyleBoxFlat" id="BtnGreenPressed"]
+content_margin_left = 26.0
+content_margin_top = 14.0
+content_margin_right = 26.0
+content_margin_bottom = 14.0
+bg_color = Color(0.2, 0.37, 0.13, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.13, 0.25, 0.08, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+
+[sub_resource type="StyleBoxFlat" id="BtnGreenFocus"]
+content_margin_left = 26.0
+content_margin_top = 14.0
+content_margin_right = 26.0
+content_margin_bottom = 14.0
+bg_color = Color(0.36, 0.63, 0.23, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(1, 0.82, 0.3, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+
+[node name="MainMenu" type="Node"]
+script = ExtResource("1_script")
+
+[node name="Background" parent="." instance=ExtResource("3_background")]
+scroll_speed = 180.0
+
+[node name="Runner" type="AnimatedSprite2D" parent="."]
+position = Vector2(205, 602)
+sprite_frames = ExtResource("2_frames")
+animation = &"run"
+autoplay = "run"
+offset = Vector2(0, -69)
+
+[node name="UI" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="Root" type="Control" parent="UI"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Center" type="CenterContainer" parent="UI/Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="MenuBox" type="VBoxContainer" parent="UI/Root/Center"]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="UI/Root/Center/MenuBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.82, 0.3, 1)
+theme_override_colors/font_outline_color = Color(0.17, 0.105, 0.055, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.35)
+theme_override_constants/outline_size = 18
+theme_override_constants/shadow_offset_x = 5
+theme_override_constants/shadow_offset_y = 7
+theme_override_font_sizes/font_size = 132
+text = "BAZOOKA"
+horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="UI/Root/Center/MenuBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.956, 0.82, 1)
+theme_override_colors/font_outline_color = Color(0.17, 0.105, 0.055, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 28
+text = "ENDLESS RUNNER"
+horizontal_alignment = 1
+
+[node name="HighScoreLabel" type="Label" parent="UI/Root/Center/MenuBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.956, 0.82, 1)
+theme_override_colors/font_outline_color = Color(0.17, 0.105, 0.055, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 28
+text = "RECORDE  000000"
+horizontal_alignment = 1
+
+[node name="Spacer" type="Control" parent="UI/Root/Center/MenuBox"]
+custom_minimum_size = Vector2(0, 10)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="StartButton" type="Button" parent="UI/Root/Center/MenuBox"]
+custom_minimum_size = Vector2(340, 86)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(1, 0.956, 0.82, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(0.9, 0.88, 0.75, 1)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.17, 0.105, 0.055, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 40
+theme_override_styles/normal = SubResource("BtnGreenNormal")
+theme_override_styles/hover = SubResource("BtnGreenHover")
+theme_override_styles/pressed = SubResource("BtnGreenPressed")
+theme_override_styles/focus = SubResource("BtnGreenFocus")
+text = "JOGAR"
+
+[node name="ControlsLabel" type="Label" parent="UI/Root/Center/MenuBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.956, 0.82, 1)
+theme_override_colors/font_outline_color = Color(0.17, 0.105, 0.055, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 22
+text = "Deslize para cima para pular
+Deslize para baixo para escorregar"
+horizontal_alignment = 1
+
+[node name="KeyboardHintLabel" type="Label" parent="UI/Root/Center/MenuBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.956, 0.82, 0.8)
+theme_override_colors/font_outline_color = Color(0.17, 0.105, 0.055, 0.9)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 18
+text = "No computador: Espaço/↑ pular • ↓ escorregar"
+horizontal_alignment = 1

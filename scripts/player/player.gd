@@ -1,0 +1,151 @@
+class_name Player
+extends CharacterBody2D
+## Personagem controlável: corre automaticamente, pula e escorrega.
+##
+## A origem do nó fica nos pés do personagem. O movimento horizontal é
+## simulado pelo cenário e pelos obstáculos, então o jogador só se move no eixo Y.
+
+signal jumped
+signal slide_started
+signal landed
+
+const GRAVITY := 2600.0
+const JUMP_VELOCITY := -1080.0
+const FAST_FALL_ADD := 900.0
+const FAST_FALL_MIN := 800.0
+const SLIDE_DURATION := 0.7
+
+# Limites de velocidade vertical para escolher o quadro da animação de pulo.
+const JUMP_TAKEOFF_MAX_VY := -650.0
+const JUMP_RISING_MAX_VY := -150.0
+const JUMP_APEX_MAX_VY := 160.0
+
+@onready var sprite: AnimatedSprite2D = $Sprite
+@onready var standing_shape: CollisionShape2D = $StandingShape
+@onready var sliding_shape: CollisionShape2D = $SlidingShape
+
+var ground_y: float = GameConfig.VIEW_HEIGHT - GameConfig.GROUND_BOTTOM_MARGIN
+var is_grounded: bool = true
+var is_sliding: bool = false
+var controls_enabled: bool = true
+var _slide_time_left: float = 0.0
+
+
+func _ready() -> void:
+	reset_state()
+
+
+func reset_state() -> void:
+	controls_enabled = true
+	is_grounded = true
+	is_sliding = false
+	velocity = Vector2.ZERO
+	_slide_time_left = 0.0
+	_apply_standing_shape()
+	_play_run()
+
+
+func set_ground_y(value: float) -> void:
+	ground_y = value
+	if is_grounded or position.y > ground_y:
+		position.y = ground_y
+
+
+## Inicia um pulo. Retorna false se não for possível (ex.: já está no ar).
+func jump() -> bool:
+	if not controls_enabled or not is_grounded:
+		return false
+	if is_sliding:
+		_finish_slide()
+	velocity.y = JUMP_VELOCITY
+	is_grounded = false
+	_play_jump_frame(0)
+	jumped.emit()
+	return true
+
+
+## Inicia um escorregão no chão ou acelera a queda quando está no ar.
+func slide() -> bool:
+	if not controls_enabled:
+		return false
+	if not is_grounded:
+		velocity.y = maxf(velocity.y + FAST_FALL_ADD, FAST_FALL_MIN)
+		return true
+	if is_sliding:
+		_slide_time_left = SLIDE_DURATION
+		return true
+	is_sliding = true
+	_slide_time_left = SLIDE_DURATION
+	_apply_sliding_shape()
+	sprite.play(&"slide")
+	slide_started.emit()
+	return true
+
+
+## Congela o personagem ao fim da partida.
+func freeze() -> void:
+	controls_enabled = false
+	velocity = Vector2.ZERO
+	sprite.pause()
+
+
+func _physics_process(delta: float) -> void:
+	if not controls_enabled:
+		return
+
+	if not is_grounded:
+		velocity.y += GRAVITY * delta
+		position.y += velocity.y * delta
+		sprite.frame = _jump_frame_for_velocity()
+		if position.y >= ground_y:
+			position.y = ground_y
+			velocity.y = 0.0
+			is_grounded = true
+			if is_sliding:
+				sprite.play(&"slide")
+			else:
+				_play_run()
+			landed.emit()
+	elif is_sliding:
+		_slide_time_left -= delta
+		if _slide_time_left <= 0.0:
+			_finish_slide()
+
+
+func _play_run() -> void:
+	if sprite.animation != &"run" or not sprite.is_playing():
+		sprite.play(&"run")
+
+
+func _play_jump_frame(frame_index: int) -> void:
+	sprite.play(&"jump")
+	sprite.pause()
+	sprite.frame = frame_index
+
+
+func _jump_frame_for_velocity() -> int:
+	if velocity.y < JUMP_TAKEOFF_MAX_VY:
+		return 0
+	if velocity.y < JUMP_RISING_MAX_VY:
+		return 1
+	if velocity.y < JUMP_APEX_MAX_VY:
+		return 2
+	return 3
+
+
+func _apply_standing_shape() -> void:
+	standing_shape.disabled = false
+	sliding_shape.disabled = true
+
+
+func _apply_sliding_shape() -> void:
+	standing_shape.disabled = true
+	sliding_shape.disabled = false
+
+
+func _finish_slide() -> void:
+	is_sliding = false
+	_slide_time_left = 0.0
+	_apply_standing_shape()
+	if is_grounded and controls_enabled:
+		_play_run()

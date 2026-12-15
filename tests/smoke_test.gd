@@ -1,0 +1,303 @@
+extends Node
+## Testes de fumaça (headless) da lógica principal do protótipo.
+##
+## Execução:
+##   godot --headless --path . res://tests/smoke_test.tscn
+
+const SAVE_TEST_PATH := "user://smoke_test_save.cfg"
+const GAME_SAVE_TEST_PATH := "user://smoke_test_game_save.cfg"
+
+var _checks: int = 0
+var _failures: int = 0
+var _measured_jump_apex: float = 0.0
+
+
+func _ready() -> void:
+	await get_tree().process_frame
+	_test_save_data()
+	await _test_player()
+	await _test_obstacles()
+	await _test_spawner()
+	await _test_game_integration()
+	_print_summary()
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _check(condition: bool, label: String) -> void:
+	_checks += 1
+	if condition:
+		print("  [OK]    ", label)
+	else:
+		_failures += 1
+		printerr("  [FALHA] ", label)
+
+
+func _print_summary() -> void:
+	print("")
+	if _failures == 0:
+		print("Testes concluídos: %d verificações, nenhuma falha." % _checks)
+	else:
+		printerr("Testes concluídos: %d verificações, %d falha(s)." % [_checks, _failures])
+
+
+func _remove_file(path: String) -> void:
+	var abs_path := ProjectSettings.globalize_path(path)
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(abs_path)
+
+
+func _test_save_data() -> void:
+	print("SaveData")
+	var original_path := SaveData.save_path
+	var original_score := SaveData.high_score
+	_remove_file(SAVE_TEST_PATH)
+	SaveData.save_path = SAVE_TEST_PATH
+	SaveData.high_score = 0
+
+	_check(SaveData.submit_score(120), "primeira pontuação vira recorde")
+	_check(SaveData.high_score == 120, "recorde atualizado em memória")
+	_check(not SaveData.submit_score(120), "pontuação igual não vira recorde")
+	_check(not SaveData.submit_score(80), "pontuação menor não vira recorde")
+	_check(SaveData.high_score == 120, "recorde permanece o maior")
+
+	SaveData.high_score = 0
+	SaveData.load_data()
+	_check(SaveData.high_score == 120, "recorde carregado do disco")
+
+	_check(SaveData.submit_score(450), "novo recorde salvo")
+	SaveData.high_score = 0
+	SaveData.load_data()
+	_check(SaveData.high_score == 450, "recorde atualizado persistido")
+
+	SaveData.save_path = original_path
+	SaveData.high_score = original_score
+	_remove_file(SAVE_TEST_PATH)
+
+
+func _test_player() -> void:
+	print("Player")
+	var world := Node2D.new()
+	add_child(world)
+	var player: Player = preload("res://scenes/prefabs/player.tscn").instantiate()
+	world.add_child(player)
+	player.position = Vector2(205.0, 602.0)
+	player.set_ground_y(602.0)
+	await get_tree().physics_frame
+
+	_check(player.is_grounded, "começa no chão")
+	_check(player.jump(), "pulo é aceito no chão")
+	_check(not player.is_grounded, "fica no ar após pular")
+	_check(not player.jump(), "não permite pulo duplo")
+
+	var min_y := player.position.y
+	var frames := 0
+	while not player.is_grounded and frames < 240:
+		await get_tree().physics_frame
+		min_y = minf(min_y, player.position.y)
+		frames += 1
+	_measured_jump_apex = 602.0 - min_y
+	_check(player.is_grounded, "volta ao chão")
+	_check(absf(player.position.y - 602.0) < 0.01, "pousa exatamente na linha do chão")
+	_check(_measured_jump_apex > 200.0, "altura do pulo é suficiente (%.1f px)" % _measured_jump_apex)
+
+	await get_tree().physics_frame
+	_check(player.slide(), "escorregão é aceito no chão")
+	_check(player.is_sliding, "entra no estado de escorregão")
+	_check(player.standing_shape.disabled and not player.sliding_shape.disabled, "hitbox baixa é ativada")
+
+	var slide_frames := 0
+	while player.is_sliding and slide_frames < 180:
+		await get_tree().physics_frame
+		slide_frames += 1
+	_check(not player.is_sliding, "escorregão termina sozinho")
+	_check(not player.standing_shape.disabled and player.sliding_shape.disabled, "hitbox normal é restaurada")
+
+	player.jump()
+	await get_tree().physics_frame
+	_check(not player.is_grounded, "novo pulo inicia")
+	player.slide()
+	_check(player.velocity.y >= 800.0, "deslizar no ar acelera a queda")
+	frames = 0
+	while not player.is_grounded and frames < 240:
+		await get_tree().physics_frame
+		frames += 1
+	_check(player.is_grounded, "pousa após queda acelerada")
+
+	player.freeze()
+	_check(not player.controls_enabled, "freeze desativa controles")
+	_check(not player.jump(), "não pula congelado")
+	_check(not player.slide(), "não escorrega congelado")
+
+	world.queue_free()
+	await get_tree().process_frame
+
+
+func _test_obstacles() -> void:
+	print("Obstáculos")
+	var world := Node2D.new()
+	add_child(world)
+	var obstacle_scene: PackedScene = preload("res://scenes/prefabs/obstacle.tscn")
+	var types := ["rock_a", "rock_b", "shooter", "hanging", "tank_drive", "tank_wave"]
+	var boxes := {}
+
+	for type_id in types:
+		var obstacle: Obstacle = obstacle_scene.instantiate()
+		world.add_child(obstacle)
+		obstacle.setup(type_id, 602.0, 900.0, 100.0)
+		var shape := obstacle.collision.shape as RectangleShape2D
+		_check(shape != null and shape.size.x > 0.0 and shape.size.y > 0.0, "%s tem hitbox" % type_id)
+		_check(absf(obstacle.position.y - 602.0) < 0.01, "%s fica apoiado no chão" % type_id)
+		var has_visual: bool = obstacle.sprite.visible != obstacle.animated_sprite.visible
+		_check(has_visual, "%s tem exatamente um visual ativo" % type_id)
+		boxes[type_id] = {
+			"size": shape.size,
+			"center": obstacle.collision.position,
+		}
+		if type_id == "hanging" or type_id.begins_with("tank_"):
+			_check(obstacle.animated_sprite.visible and obstacle.animated_sprite.is_playing(), "%s usa animação" % type_id)
+		obstacle.free()
+
+	# Geometria de colisão: escorregar passa sob o soldado pendurado e ficar em
+	# pé colide; o pulo tem altura para passar por cima dos tanques.
+	var standing_top: float = -86.0
+	var sliding_top: float = -38.0
+	var hanging: Dictionary = boxes["hanging"]
+	var hanging_bottom: float = hanging.center.y + hanging.size.y / 2.0
+	var hanging_top: float = hanging.center.y - hanging.size.y / 2.0
+	_check(hanging_bottom < sliding_top, "soldado pendurado não atinge o jogador escorregando")
+	_check(hanging_bottom > standing_top, "soldado pendurado atinge o jogador em pé")
+	_check(hanging_top > -300.0, "soldado pendurado está na altura esperada")
+
+	for tank_type in ["tank_drive", "tank_wave"]:
+		var tank: Dictionary = boxes[tank_type]
+		var tank_top: float = tank.center.y - tank.size.y / 2.0
+		_check(_measured_jump_apex > absf(tank_top) + 20.0, "pulo passa por cima de %s (topo %.0f px)" % [tank_type, absf(tank_top)])
+
+	world.queue_free()
+	await get_tree().process_frame
+
+
+func _test_spawner() -> void:
+	print("ObstacleSpawner")
+	var root := Node2D.new()
+	add_child(root)
+	var spawner: ObstacleSpawner = preload("res://scripts/game/obstacle_spawner.gd").new()
+	spawner.obstacle_scene = preload("res://scenes/prefabs/obstacle.tscn")
+	add_child(spawner)
+	spawner.set_physics_process(false)
+	spawner.start(root, 602.0, 1280.0)
+	spawner._rng.seed = 4242
+
+	_check(spawner.enabled, "gerador ativo após start")
+	_check(is_equal_approx(spawner.current_speed, spawner.BASE_SPEED), "velocidade inicial correta")
+	_check(spawner.get_score() == 0, "pontuação inicial zero")
+
+	for i in 70:
+		spawner._physics_process(0.1)
+
+	_check(spawner.elapsed > 6.9 and spawner.elapsed < 7.1, "tempo acumulado")
+	_check(spawner.distance > 0.0, "distância acumulada")
+	_check(spawner.get_score() == int(spawner.distance * spawner.POINTS_PER_PIXEL), "pontuação proporcional à distância")
+	_check(spawner.current_speed > spawner.BASE_SPEED, "velocidade aumenta com o tempo")
+	_check(spawner.current_speed <= spawner.MAX_SPEED + 0.01, "velocidade respeita o limite")
+
+	var obstacles := root.get_children()
+	_check(obstacles.size() >= 3, "obstáculos foram gerados (%d)" % obstacles.size())
+	if obstacles.size() >= 2:
+		_check(obstacles[0] is Obstacle and obstacles[0].type_id == "rock_a", "primeiro obstáculo é rock_a")
+		_check(obstacles[1] is Obstacle and obstacles[1].type_id == "rock_b", "segundo obstáculo é rock_b")
+	for obstacle in obstacles:
+		if obstacle is Obstacle:
+			_check(absf(obstacle.position.y - 602.0) < 0.01, "obstáculo gerado na linha do chão")
+			_check(is_equal_approx(obstacle.move_speed, spawner.current_speed), "obstáculo acompanha a velocidade atual")
+			break
+
+	# Tipos bloqueados por pontuação não devem aparecer.
+	spawner._spawn_count = 10
+	spawner.distance = 0.0
+	var early_types := {}
+	for i in 60:
+		early_types[spawner._pick_type()] = true
+	_check(early_types.has("rock_a") and early_types.has("rock_b"), "tipos iniciais disponíveis")
+	_check(not early_types.has("shooter") and not early_types.has("hanging") and not early_types.has("tank_drive"), "tipos avançados bloqueados no início")
+
+	# Com pontuação alta, todos os tipos podem aparecer.
+	var unlock_score := maxi(
+		maxi(spawner.UNLOCK_SHOOTER, spawner.UNLOCK_HANGING),
+		maxi(spawner.UNLOCK_TANK, spawner.UNLOCK_TANK_WAVE)
+	)
+	spawner.distance = unlock_score * 20.0 + 20.0
+	var all_types := {}
+	for i in 300:
+		all_types[spawner._pick_type()] = true
+	for type_id in ["rock_a", "rock_b", "shooter", "hanging", "tank_drive", "tank_wave"]:
+		_check(all_types.has(type_id), "tipo %s liberado com pontuação alta" % type_id)
+
+	spawner.stop()
+	_check(not spawner.enabled, "stop desativa o gerador")
+	var all_stopped := true
+	for obstacle in root.get_children():
+		if obstacle is Obstacle and not is_zero_approx(obstacle.move_speed):
+			all_stopped = false
+	_check(all_stopped, "stop imobiliza obstáculos existentes")
+
+	spawner.queue_free()
+	root.queue_free()
+	await get_tree().process_frame
+
+
+func _test_game_integration() -> void:
+	print("Integração da cena de jogo")
+	var original_path := SaveData.save_path
+	var original_score := SaveData.high_score
+	_remove_file(GAME_SAVE_TEST_PATH)
+	SaveData.save_path = GAME_SAVE_TEST_PATH
+	SaveData.high_score = 0
+
+	var game: Node2D = preload("res://scenes/game.tscn").instantiate()
+	add_child(game)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+	_check(game.state == 0, "partida começa em PLAYING")
+	_check(game.player.is_grounded, "jogador começa no chão")
+	_check(is_equal_approx(game.player.position.y, game._ground_y), "jogador alinhado à linha do chão")
+	_check(game.background.scroll_speed > 0.0, "cenário em movimento")
+	_check(game.hud.score_label.text.contains("000000"), "HUD mostra pontuação inicial")
+
+	# Simula distância e posiciona uma rocha sobre o jogador.
+	game.spawner.distance = 500.0
+	var obstacle_scene: PackedScene = preload("res://scenes/prefabs/obstacle.tscn")
+	var rock: Obstacle = obstacle_scene.instantiate()
+	game.obstacles_root.add_child(rock)
+	rock.setup("rock_a", game._ground_y, game.player.position.x, 0.0)
+	rock.player_hit.connect(game._on_player_hit)
+
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+	_check(game.state == 1, "colisão encerra a partida")
+	_check(game.game_over.visible, "painel de Game Over exibido")
+	_check(not game.spawner.enabled, "gerador parado no Game Over")
+	_check(not game.player.controls_enabled, "jogador congelado no Game Over")
+	_check(game.score >= 25, "pontuação final calculada (%d)" % game.score)
+	_check(SaveData.high_score == game.score, "recorde salvo ao fim da partida")
+	_check(game.game_over.new_record_label.visible, "aviso de novo recorde exibido")
+	_check(game.game_over.score_label.text.contains(str(game.score)), "Game Over mostra a pontuação final")
+	_check(game.hud.best_label.text.contains("%06d" % game.score), "HUD atualizado com o recorde")
+
+	var saved_score: int = game.score
+	SaveData.high_score = 0
+	SaveData.load_data()
+	_check(SaveData.high_score == saved_score, "recorde persistido em disco")
+
+	game.player.freeze()
+	game._handle_key(KEY_SPACE)
+	_check(game.state == 1, "teclado de pulo não reinicia partida acidentalmente")
+
+	game.queue_free()
+	await get_tree().process_frame
+
+	SaveData.save_path = original_path
+	SaveData.high_score = original_score
+	_remove_file(GAME_SAVE_TEST_PATH)
