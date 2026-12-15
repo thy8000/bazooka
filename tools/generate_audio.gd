@@ -19,6 +19,9 @@ const PEAK := 0.85
 ## efeitos e músicas (antes cada faixa era normalizada só pelo pico, deixando
 ## pulo/clique/novo recorde bem mais altos que os demais).
 const TARGET_RMS := 0.15
+## Alvo mais baixo para sons que precisam ficar mais discretos/suaves
+## (dash, clique e quase/no limite), evitando que se destaquem no mix.
+const SOFT_RMS := 0.11
 
 ## Acordes usados nas músicas: nota do baixo e tríade (em MIDI).
 const CHORDS := {
@@ -44,12 +47,12 @@ func _init() -> void:
 func _generate_sfx() -> void:
 	_write_wav("%s/jump.wav" % SFX_DIR, _make_jump())
 	_write_wav("%s/slide.wav" % SFX_DIR, _make_slide())
-	_write_wav("%s/dash.wav" % SFX_DIR, _make_dash())
+	_write_wav("%s/dash.wav" % SFX_DIR, _make_dash(), SOFT_RMS)
 	_write_wav("%s/land.wav" % SFX_DIR, _make_land())
 	_write_wav("%s/hit.wav" % SFX_DIR, _make_hit())
-	_write_wav("%s/near_miss.wav" % SFX_DIR, _make_near_miss())
+	_write_wav("%s/near_miss.wav" % SFX_DIR, _make_near_miss(), SOFT_RMS)
 	_write_wav("%s/new_record.wav" % SFX_DIR, _make_new_record())
-	_write_wav("%s/click.wav" % SFX_DIR, _make_click())
+	_write_wav("%s/click.wav" % SFX_DIR, _make_click(), SOFT_RMS)
 
 
 func _generate_music() -> void:
@@ -90,13 +93,13 @@ func _make_slide() -> PackedFloat32Array:
 
 
 func _make_dash() -> PackedFloat32Array:
-	var out := _new_track(0.22)
-	# Varredura grave e macia (seno + triangular discreto) com ruído bem
-	# filtrado apenas para dar textura de "whoosh", sem chiado áspero.
-	_add_tone(out, 0.0, 0.2, 640.0, 150.0, 0.5, "sine", 5.0, 0.012, 0.05)
-	_add_tone(out, 0.0, 0.16, 640.0, 150.0, 0.1, "triangle", 6.0, 0.01, 0.04)
-	_add_noise(out, 0.0, 0.18, 0.1, 7.0, 0.08)
-	return out
+	var out := _new_track(0.26)
+	# Varredura bem grave e macia, sem harmônicos ásperos, com ruído quase
+	# inaudível apenas para textura de "whoosh" e passa-baixa no final.
+	_add_tone(out, 0.0, 0.22, 520.0, 120.0, 0.55, "sine", 4.0, 0.02, 0.07)
+	_add_tone(out, 0.0, 0.18, 520.0, 120.0, 0.06, "triangle", 5.0, 0.02, 0.06)
+	_add_noise(out, 0.0, 0.2, 0.06, 6.0, 0.05)
+	return _lowpass(out, 1200.0)
 
 
 func _make_land() -> PackedFloat32Array:
@@ -115,12 +118,13 @@ func _make_hit() -> PackedFloat32Array:
 
 
 func _make_near_miss() -> PackedFloat32Array:
-	var out := _new_track(0.24)
-	# Subida mais grave e suave, com ataque/release arredondados e ruído leve.
-	_add_noise(out, 0.0, 0.14, 0.1, 7.0, 0.08)
-	_add_tone(out, 0.0, 0.2, 480.0, 760.0, 0.45, "sine", 5.0, 0.012, 0.06)
-	_add_tone(out, 0.0, 0.16, 480.0, 760.0, 0.1, "sine", 6.0, 0.012, 0.04)
-	return out
+	var out := _new_track(0.28)
+	# Subida grave e bem suave (quase só seno), ataque/release longos, ruído
+	# mínimo e passa-baixa para não soar como um apito estourado.
+	_add_noise(out, 0.0, 0.14, 0.05, 6.0, 0.05)
+	_add_tone(out, 0.0, 0.24, 420.0, 640.0, 0.55, "sine", 4.0, 0.025, 0.09)
+	_add_tone(out, 0.0, 0.18, 420.0, 640.0, 0.06, "sine", 5.0, 0.02, 0.06)
+	return _lowpass(out, 1600.0)
 
 
 func _make_new_record() -> PackedFloat32Array:
@@ -137,12 +141,12 @@ func _make_new_record() -> PackedFloat32Array:
 
 
 func _make_click() -> PackedFloat32Array:
-	var out := _new_track(0.09)
-	# Clique curto e grave, quase senoidal, com ataque/release suaves para não
-	# soar como um estalo estridente no menu.
-	_add_tone(out, 0.0, 0.075, 620.0, 460.0, 0.5, "sine", 22.0, 0.006, 0.03)
-	_add_tone(out, 0.0, 0.06, 620.0, 460.0, 0.08, "triangle", 24.0, 0.006, 0.02)
-	return out
+	var out := _new_track(0.1)
+	# Clique curto, grave e macio (seno com ataque/release suaves e passa-baixa),
+	# pensado para não soar como um estalo estridente no menu.
+	_add_tone(out, 0.0, 0.085, 440.0, 360.0, 0.55, "sine", 20.0, 0.01, 0.04)
+	_add_tone(out, 0.0, 0.07, 440.0, 360.0, 0.03, "triangle", 22.0, 0.01, 0.03)
+	return _lowpass(out, 1200.0)
 
 
 # --- Música ----------------------------------------------------------------
@@ -272,6 +276,19 @@ func _add_noise(
 		out[idx] += value * amp * env
 
 
+## Filtro passa-baixa de um polo (exponencial), usado para suavizar sons
+## que não devem ter brilho/chiado áspero.
+func _lowpass(samples: PackedFloat32Array, cutoff_hz: float) -> PackedFloat32Array:
+	if cutoff_hz <= 0.0:
+		return samples
+	var alpha := 1.0 - exp(-TAU * cutoff_hz / SAMPLE_RATE)
+	var state := 0.0
+	for i in samples.size():
+		state += alpha * (samples[i] - state)
+		samples[i] = state
+	return samples
+
+
 func _wave_sample(wave: String, phase: float) -> float:
 	match wave:
 		"square":
@@ -288,7 +305,7 @@ func _midi_to_freq(midi: int) -> float:
 	return 440.0 * pow(2.0, float(midi - 69) / 12.0)
 
 
-func _write_wav(path: String, samples: PackedFloat32Array) -> void:
+func _write_wav(path: String, samples: PackedFloat32Array, target_rms: float = TARGET_RMS) -> void:
 	if samples.is_empty():
 		push_error("Faixa vazia: %s" % path)
 		return
@@ -307,7 +324,7 @@ func _write_wav(path: String, samples: PackedFloat32Array) -> void:
 	if rms <= 0.000001:
 		push_error("Faixa silenciosa: %s" % path)
 		return
-	var gain := TARGET_RMS / rms
+	var gain := target_rms / rms
 	var peak_gain := PEAK / max_abs
 	if gain > peak_gain:
 		gain = peak_gain

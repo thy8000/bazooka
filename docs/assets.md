@@ -94,12 +94,12 @@ O pacote original não tinha áudio. Para não atrasar o polimento nem depender 
 |-------|---------|-----|---------|
 | `assets/audio/sfx/` | `jump.wav` | Pulo (e dash-cancel) | 0,20 s |
 | | `slide.wav` | Escorregão | 0,30 s |
-| | `dash.wav` | Dash aéreo | 0,22 s |
+| | `dash.wav` | Dash aéreo | 0,26 s |
 | | `land.wav` | Pouso | 0,14 s |
 | | `hit.wav` | Colisão | 0,45 s |
-| | `near_miss.wav` | Bônus de pulo no limite e quase colisão | 0,24 s |
+| | `near_miss.wav` | Bônus de pulo no limite e quase colisão | 0,28 s |
 | | `new_record.wav` | Novo recorde | 0,85 s |
-| | `click.wav` | Clique em botões | 0,09 s |
+| | `click.wav` | Clique em botões | 0,10 s |
 | `assets/audio/music/` | `menu_theme.wav` | Música do menu (loop) | 17,88 s |
 | | `run_theme.wav` | Música da corrida (loop) | 14,01 s |
 
@@ -110,7 +110,7 @@ godot --headless --path . --script res://tools/generate_audio.gd
 godot --headless --path . --import
 ```
 
-Os arquivos são **provisórios** e **equalizados na geração**: `tools/generate_audio.gd` normaliza cada faixa para RMS `0,15` com teto de pico `0,85` (todos os sons e músicas ficam com intensidade equivalente e sem saturação; pulo, dash, clique e quase/no limite usam seno/triangular com ataques e releases suaves e ruído bem filtrado, em vez de camadas quadradas/serra, para não soar estourados). Podem ser substituídos por sons licenciados ou produzidos sob medida mantendo os mesmos nomes e caminhos — nesse caso, equalize os novos arquivos também (o `AudioManager` usa `-4 dB` para SFX e `-12 dB` para música, sem overrides por som).
+Os arquivos são **provisórios** e **equalizados na geração**: `tools/generate_audio.gd` normaliza a maioria das faixas para RMS `0,15` e os sons mais discretos — dash, clique e quase/no limite — para RMS `0,11`, todos com teto de pico `0,85` e sem saturação. Pulo, dash, clique e quase/no limite usam seno/triangular com ataques e releases suaves, ruído bem filtrado e passa-baixa para não soar estourados; os SFX são importados como PCM (`compress/mode=0`) e as músicas em QOA. Podem ser substituídos por sons licenciados ou produzidos sob medida mantendo os mesmos nomes e caminhos — nesse caso, equalize os novos arquivos também (o `AudioManager` usa `-4 dB` para SFX e `-12 dB` para música, sem overrides por som).
 
 ## Observações e pendências de arte
 

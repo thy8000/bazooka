@@ -22,7 +22,7 @@ Objetivo: fazer o jogo "responder" melhor ao toque, com som, impacto visual, pau
   - `tools/generate_audio.gd` sintetiza WAVs 16-bit mono (22.050 Hz) de forma reproduzível, sem licenças de terceiros:
     - SFX: `jump`, `slide`, `dash`, `land`, `hit`, `near_miss`, `new_record`, `click`.
     - Músicas em loop: `menu_theme` e `run_theme`.
-  - Autoload `AudioManager` (`scripts/autoload/audio_manager.gd`): pool fixo de 8 `AudioStreamPlayer` para SFX, player dedicado para música com fade-in, troca de faixa sem estourar, pausa lógica no Game Over e som de clique nos botões. Volumes-base iniciais (`-4 dB` para SFX, `-12 dB` para música, sem overrides); a equalização é feita no gerador, que normaliza todos os WAVs para o mesmo RMS (`0,15`) com teto de pico `0,85`.
+  - Autoload `AudioManager` (`scripts/autoload/audio_manager.gd`): pool fixo de 8 `AudioStreamPlayer` para SFX, player dedicado para música com fade-in, troca de faixa sem estourar, pausa lógica no Game Over e som de clique nos botões. Volumes-base iniciais (`-4 dB` para SFX, `-12 dB` para música, sem overrides); a equalização é feita no gerador, que normaliza os WAVs para RMS `0,15` (ou `0,11` em dash, clique e quase/no limite, com passa-baixa e envelopes suaves) e teto de pico `0,85`. SFX importados como PCM para evitar artefatos de compressão.
   - Em execuções headless (testes/CI) os arquivos são carregados e validados, mas a saída física não é iniciada (o driver Dummy segura playbacks em loop até o encerramento).
   - Os arquivos podem ser substituídos por sons licenciados mantendo os mesmos nomes/caminhos.
 - [x] **Feedback visual e tátil**

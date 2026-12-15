@@ -219,25 +219,26 @@ func _test_audio_manager() -> void:
 	_check(AudioManager.get_current_music() == &"", "stop_music limpa a faixa atual")
 	_check(AudioManager._sfx_pool.size() == AudioManager.SFX_POOL_SIZE, "pool de efeitos tem tamanho fixo")
 
-	# Equalização: todos os WAVs gerados (SFX e músicas) devem ter o mesmo RMS e
-	# picos sem saturação, com o AudioManager usando os volumes-base originais.
-	# Lê os arquivos .wav direto (o Godot importa em QOA, então `stream.data`
+	# Equalização: WAVs padrão em RMS 0.15 e sons suaves (dash, clique e
+	# quase/no limite) em 0.11; todos com pico abaixo do teto de saturação.
+	# Lê os arquivos .wav direto (o Godot importa em PCM/QOA, então `stream.data`
 	# não contém o PCM original).
 	var wav_paths: Array[String] = []
 	for sound_name in AudioManager.SFX_TRACKS:
 		wav_paths.append(AudioManager.SFX_DIR + AudioManager.SFX_TRACKS[sound_name] + ".wav")
 	for track_name in AudioManager.MUSIC_TRACKS:
 		wav_paths.append(AudioManager.MUSIC_DIR + AudioManager.MUSIC_TRACKS[track_name] + ".wav")
-	var min_rms := INF
-	var max_rms := 0.0
+	var soft_tracks := ["dash.wav", "click.wav", "near_miss.wav"]
+	var rms_ok := true
 	var max_peak := 0.0
 	for wav_path in wav_paths:
 		var stats := _wav_rms_and_peak(wav_path)
-		min_rms = minf(min_rms, stats.rms)
-		max_rms = maxf(max_rms, stats.rms)
+		var target_rms := 0.11 if wav_path.get_file() in soft_tracks else 0.15
+		if absf(stats.rms - target_rms) > 0.006:
+			rms_ok = false
 		max_peak = maxf(max_peak, stats.peak)
 	_check(wav_paths.size() == 10, "todos os áudios carregados para equalização")
-	_check(min_rms > 0.14 and max_rms < 0.16, "áudios equalizados em RMS (%.3f–%.3f)" % [min_rms, max_rms])
+	_check(rms_ok, "áudios nos alvos de RMS (0,15 padrão; 0,11 suaves)")
 	_check(max_peak <= 0.851, "nenhum áudio satura (pico máx %.2f)" % max_peak)
 	_check(
 		is_equal_approx(AudioManager._sfx_pool[0].volume_db, AudioManager.SFX_VOLUME_DB),
