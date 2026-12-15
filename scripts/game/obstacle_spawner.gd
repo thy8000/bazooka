@@ -145,8 +145,8 @@ func _physics_process(delta: float) -> void:
 
 
 ## Velocidade da corrida ao longo do tempo. A velocidade nunca para de subir:
-## acelera a 10 px/s² até 1200 px/s (78 s), continua a 3 px/s² até os 3 minutos
-## e, a partir de 1 min 30 s, acelera a 4 px/s² indefinidamente, sem teto.
+## acelera a 10 px/s² até 1200 px/s (78 s), continua a 3 px/s² até 1 min 30 s
+## e, a partir daí, acelera a 4 px/s² indefinidamente, sem teto.
 func _speed_at(time: float) -> float:
 	if time <= SPEED_RAMP_DURATION:
 		return BASE_SPEED + time * SPEED_ACCELERATION
