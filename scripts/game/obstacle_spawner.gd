@@ -23,18 +23,28 @@ const GAP_MAX_START := 2.4
 const GAP_MAX_END := 1.15
 
 ## Prorrogação: a partir de 3 minutos a aceleração aumenta e a velocidade
-## cresce indefinidamente (sem teto). Os intervalos entre obstáculos também
-## ficam mais curtos e podem surgir obstáculos extras junto de cada onda.
+## cresce indefinidamente (sem teto). Os intervalos entre obstáculos ficam bem
+## mais curtos, podem surgir obstáculos extras junto de cada onda e sequências
+## alternando obstáculo de baixo (pulo) e de cima (escorregão) passam a exigir
+## cancelar o pulo com o dash (swipe para baixo no ar).
 const OVERTIME_START := 180.0
 const OVERTIME_SPEED_ACCELERATION := 4.0
-const OVERTIME_GAP_RAMP := 240.0
-const OVERTIME_GAP_MIN := 0.74
-const OVERTIME_GAP_MAX := 0.92
+const OVERTIME_GAP_RAMP := 180.0
+const OVERTIME_GAP_MIN := 0.58
+const OVERTIME_GAP_MAX := 0.78
 const OVERTIME_COMPANION_RAMP := 300.0
 const OVERTIME_COMPANION_MAX_CHANCE := 0.55
 const COMPANION_OFFSET_MIN := 48.0
 const COMPANION_OFFSET_MAX := 72.0
 const COMPANION_TYPES: Array[String] = ["rock_a", "rock_b", "shooter"]
+## Sequência de reação: depois do obstáculo principal (e de um possível extra
+## no chão), surge um obstáculo do lado oposto — de cima (pendurado) se o
+## principal for do chão, ou do chão se o principal for pendurado.
+const OVERTIME_SEQUENCE_RAMP := 300.0
+const OVERTIME_SEQUENCE_MAX_CHANCE := 0.65
+const SEQUENCE_GAP_MIN := 0.6
+const SEQUENCE_GAP_MAX := 0.68
+const SEQUENCE_GROUND_TYPES: Array[String] = ["rock_a", "rock_b", "shooter", "tank_drive", "tank_wave"]
 
 const UNLOCK_SHOOTER := 60
 const UNLOCK_HANGING := 160
@@ -130,8 +140,8 @@ func _physics_process(delta: float) -> void:
 
 	_spawn_timer -= delta
 	if _spawn_timer <= 0.0:
-		_spawn_obstacle()
-		_spawn_timer = _next_interval()
+		var extra_delay := _spawn_obstacle()
+		_spawn_timer = extra_delay + _next_interval()
 
 
 ## Velocidade da corrida ao longo do tempo. A velocidade nunca para de subir:
@@ -155,20 +165,50 @@ func get_companion_chance() -> float:
 	return overtime * OVERTIME_COMPANION_MAX_CHANCE
 
 
-func _spawn_obstacle() -> void:
-	if obstacle_scene == null or obstacles_root == null:
-		return
-	var obstacle := _create_obstacle(_pick_type(), _spawn_x)
-	if obstacle == null:
-		return
+## Chance (0 a 1) de surgir uma sequência com um obstáculo do lado oposto
+## (baixo → cima ou cima → baixo) logo depois do principal. Começa em zero e
+## cresce gradualmente depois dos 3 minutos.
+func get_sequence_chance() -> float:
+	if elapsed < OVERTIME_START:
+		return 0.0
+	var overtime := clampf((elapsed - OVERTIME_START) / OVERTIME_SEQUENCE_RAMP, 0.0, 1.0)
+	return overtime * OVERTIME_SEQUENCE_MAX_CHANCE
 
-	var companion_chance := get_companion_chance()
-	if companion_chance > 0.0 and _rng.randf() < companion_chance:
-		var companion_type: String = COMPANION_TYPES[_rng.randi_range(0, COMPANION_TYPES.size() - 1)]
-		var offset := _rng.randf_range(COMPANION_OFFSET_MIN, COMPANION_OFFSET_MAX)
-		_create_obstacle(companion_type, _spawn_x + offset)
+
+## Gera uma onda de obstáculos e retorna o atraso extra (em segundos lógicos)
+## até o último obstáculo da onda, para que o intervalo seguinte seja contado
+## a partir dele.
+func _spawn_obstacle() -> float:
+	if obstacle_scene == null or obstacles_root == null:
+		return 0.0
+	var main_type := _pick_type()
+	var obstacle := _create_obstacle(main_type, _spawn_x)
+	if obstacle == null:
+		return 0.0
+
+	# Extras no chão só acompanham obstáculos do chão, para manter as ondas de
+	# cima (pendurado) limpas e fáceis de ler.
+	if main_type != "hanging":
+		var companion_chance := get_companion_chance()
+		if companion_chance > 0.0 and _rng.randf() < companion_chance:
+			var companion_type: String = COMPANION_TYPES[_rng.randi_range(0, COMPANION_TYPES.size() - 1)]
+			var offset := _rng.randf_range(COMPANION_OFFSET_MIN, COMPANION_OFFSET_MAX)
+			_create_obstacle(companion_type, _spawn_x + offset)
+
+	var extra_delay := 0.0
+	var sequence_chance := get_sequence_chance()
+	if sequence_chance > 0.0 and _rng.randf() < sequence_chance:
+		var follow_gap := _rng.randf_range(SEQUENCE_GAP_MIN, SEQUENCE_GAP_MAX)
+		var follow_type: String
+		if main_type == "hanging":
+			follow_type = SEQUENCE_GROUND_TYPES[_rng.randi_range(0, SEQUENCE_GROUND_TYPES.size() - 1)]
+		else:
+			follow_type = "hanging"
+		_create_obstacle(follow_type, _spawn_x + follow_gap * current_speed)
+		extra_delay = follow_gap
 
 	_spawn_count += 1
+	return extra_delay
 
 
 func _create_obstacle(type_id: String, start_x: float) -> Obstacle:

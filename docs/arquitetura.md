@@ -110,9 +110,11 @@ A velocidade cresce durante toda a partida, sem teto:
 
 Além da velocidade, a partir de `180 s` (`OVERTIME_START`):
 
-- **Intervalos:** continuam encurtando ao longo de `240 s` até `0,74–0,92 s` (piso atingido por volta de `7 min`). O mínimo de `0,74 s` ainda é possível com pulo e queda acelerada (swipe para baixo no ar).
-- **Obstáculos extras:** a chance de surgir um obstáculo adicional na mesma onda cresce de `0%` até `55%` ao longo de `300 s` (saturada por volta de `8 min`). O extra é sempre uma rocha ou o soldado atirador, posicionado de `48` a `72 px` atrás do principal — um grupo que continua sendo vencível com um pulo bem cronometrado.
-- Depois de ~8 min, intervalos e obstáculos extras ficam no nível máximo, mas a velocidade continua aumentando indefinidamente — a corrida só termina quando o jogador colide.
+- **Intervalos:** continuam encurtando ao longo de `180 s` até `0,58–0,78 s` (piso atingido por volta de `6 min`). Como um pulo completo dura cerca de `0,83 s`, intervalos abaixo disso exigem cancelar o pulo com o dash (swipe para baixo no ar) para pousar e já escorregar/pular de novo a tempo; o mínimo de `0,58 s` foi validado para continuar sendo possível com essa mecânica.
+- **Obstáculos extras no chão:** a chance de surgir uma rocha ou o soldado atirador ao lado do principal cresce de `0%` até `55%` ao longo de `300 s` (saturada por volta de `8 min`), posicionado de `48` a `72 px` atrás. Extras no chão só acompanham ondas de obstáculos do chão, mantendo as ondas de cima (pendurado) limpas.
+- **Sequências de reação (cima ↔ baixo):** a chance de uma onda ter um segundo obstáculo do lado oposto cresce de `0%` até `65%` ao longo de `300 s`. Se o principal é do chão (pulo), surge um soldado pendurado `0,60–0,68 s` depois; se o principal é pendurado (escorregão), surge uma rocha, atirador ou tanque no chão no mesmo intervalo. Isso obriga o jogador a ler rápido se o obstáculo é de cima ou de baixo e a alternar pulo ↔ dash-cancelado/escorregão.
+- O intervalo até a próxima onda é contado a partir do último obstáculo da sequência, então as sequências não se sobrepõem à onda seguinte.
+- Depois de ~8 min, intervalos, extras e sequências ficam no nível máximo, mas a velocidade continua aumentando indefinidamente — a corrida só termina quando o jogador colide.
 
 ### Persistência
 
@@ -120,13 +122,13 @@ Além da velocidade, a partir de `180 s` (`OVERTIME_START`):
 
 ### Testes
 
-`tests/smoke_test.gd` é uma cena headless que valida 134 verificações:
+`tests/smoke_test.gd` é uma cena headless que valida 141 verificações:
 
 - `SaveData`: novo recorde, empate/valor menor, persistência e recarga.
 - `Player`: pulo, bloqueio de pulo duplo, altura mínima, pouso, escorregão e troca de hitbox, queda acelerada, `freeze()`.
 - `Obstacle`: tipos, visuais, animações, e a geometria que garante que escorregar passa sob o pendurado, ficar em pé colide e o pulo cobre os tanques.
 - `ScrollingBackground`: 6 camadas, primeiro plano mais rápido que o gameplay e ordem de `z_index` preservada mesmo com cópias extras na tela e após rolagem.
-- `ObstacleSpawner`: velocidade, pontuação, limites, primeiros obstáculos, desbloqueios, pesos, aumento contínuo da velocidade sem teto (inclusive após horas de jogo), intervalos da dificuldade máxima, prorrogação após 3 minutos (aceleração maior, intervalos mais curtos e obstáculos extras), e `stop()`.
+- `ObstacleSpawner`: velocidade, pontuação, limites, primeiros obstáculos, desbloqueios, pesos, aumento contínuo da velocidade sem teto (inclusive após horas de jogo), intervalos da dificuldade máxima, prorrogação após 3 minutos (aceleração maior, intervalos mais curtos, extras no chão, sequências cima ↔ baixo e cadência de geração), e `stop()`.
 - Integração da `game.tscn`: estado inicial, HUD, colisão → Game Over → recorde salvo e persistido.
 
 ## Decisões que facilitam as próximas etapas
