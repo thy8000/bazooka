@@ -261,7 +261,7 @@ func _test_spawner() -> void:
 	_check(spawner.distance > 0.0, "distância acumulada")
 	_check(spawner.get_score() == int(spawner.distance * spawner.POINTS_PER_PIXEL), "pontuação proporcional à distância")
 	_check(spawner.current_speed > spawner.BASE_SPEED, "velocidade aumenta com o tempo")
-	_check(spawner.current_speed <= spawner.MAX_SPEED + 0.01, "velocidade respeita o limite")
+	_check(spawner.current_speed <= spawner.MAX_SPEED + 0.01, "velocidade respeita a primeira rampa")
 
 	var obstacles := root.get_children()
 	_check(obstacles.size() >= 3, "obstáculos foram gerados (%d)" % obstacles.size())
@@ -295,12 +295,21 @@ func _test_spawner() -> void:
 	for type_id in ["rock_a", "rock_b", "shooter", "hanging", "tank_drive", "tank_wave"]:
 		_check(all_types.has(type_id), "tipo %s liberado com pontuação alta" % type_id)
 
-	# Dificuldade máxima: velocidade sobe acima do teto antigo e os intervalos
-	# ficam bem mais curtos, sem impedir um pulo completo entre obstáculos.
+	# Fim da primeira rampa: a velocidade chega a 1200 px/s e continua subindo
+	# devagar até os 3 minutos; os intervalos ficam no patamar da primeira fase.
+	spawner.elapsed = spawner.SPEED_RAMP_DURATION
+	spawner._physics_process(0.0)
+	_check(is_equal_approx(spawner.current_speed, spawner.MAX_SPEED), "primeira rampa termina em %.0f px/s" % spawner.MAX_SPEED)
 	spawner.elapsed = spawner.RAMP_DURATION + 10.0
 	spawner._physics_process(0.1)
-	_check(is_equal_approx(spawner.current_speed, spawner.MAX_SPEED), "velocidade atinge o teto de %.0f px/s" % spawner.MAX_SPEED)
-	_check(spawner.MAX_SPEED > 1000.0, "teto de velocidade aumenta o desafio no fim")
+	_check(
+		spawner.current_speed > spawner.MAX_SPEED
+		and is_equal_approx(
+			spawner.current_speed,
+			spawner.MAX_SPEED + (spawner.elapsed - spawner.SPEED_RAMP_DURATION) * spawner.MID_SPEED_ACCELERATION
+		),
+		"velocidade continua subindo após a primeira rampa (%.0f px/s aos %.0f s)" % [spawner.current_speed, spawner.elapsed]
+	)
 	var late_min := 1000.0
 	var late_max := 0.0
 	var late_sum := 0.0
@@ -317,26 +326,42 @@ func _test_spawner() -> void:
 
 	# Prorrogação (depois de 3 minutos): velocidade volta a subir, intervalos
 	# ficam mais curtos e podem surgir obstáculos extras na mesma onda.
+	var speed_at_overtime: float = spawner.MAX_SPEED + (spawner.OVERTIME_START - spawner.SPEED_RAMP_DURATION) * spawner.MID_SPEED_ACCELERATION
 	spawner.elapsed = spawner.OVERTIME_START - 0.1
 	spawner._physics_process(0.1)
-	_check(is_equal_approx(spawner.current_speed, spawner.MAX_SPEED), "prorrogação começa no teto anterior")
+	_check(is_equal_approx(spawner.current_speed, speed_at_overtime), "velocidade aos 3 minutos é contínua (%.0f px/s)" % speed_at_overtime)
 	_check(is_zero_approx(spawner.get_companion_chance()), "sem obstáculos extras antes de 3 minutos")
 
 	spawner.elapsed = 240.0
 	spawner._physics_process(0.0)
 	_check(
-		spawner.current_speed > spawner.MAX_SPEED and spawner.current_speed < spawner.OVERTIME_MAX_SPEED,
-		"velocidade volta a subir após 3 minutos (%.0f px/s aos 4 min)" % spawner.current_speed
-	)
-	_check(
-		is_equal_approx(spawner.current_speed, spawner.MAX_SPEED + 60.0 * spawner.OVERTIME_SPEED_ACCELERATION),
-		"aceleração da prorrogação aplicada corretamente"
+		is_equal_approx(spawner.current_speed, speed_at_overtime + 60.0 * spawner.OVERTIME_SPEED_ACCELERATION),
+		"aceleração da prorrogação aplicada corretamente (%.0f px/s aos 4 min)" % spawner.current_speed
 	)
 
-	spawner.elapsed = spawner.OVERTIME_START + 1000.0
+	spawner.elapsed = 300.0
 	spawner._physics_process(0.0)
-	_check(is_equal_approx(spawner.current_speed, spawner.OVERTIME_MAX_SPEED), "prorrogação respeita o novo teto de %.0f px/s" % spawner.OVERTIME_MAX_SPEED)
-	_check(spawner.OVERTIME_MAX_SPEED > spawner.MAX_SPEED, "prorrogação aumenta o teto de velocidade")
+	var speed_at_5min := spawner.current_speed
+	spawner.elapsed = 600.0
+	spawner._physics_process(0.0)
+	var speed_at_10min := spawner.current_speed
+	spawner.elapsed = 3600.0
+	spawner._physics_process(0.0)
+	var speed_at_1h := spawner.current_speed
+	_check(
+		speed_at_5min < speed_at_10min and speed_at_10min < speed_at_1h,
+		"velocidade cresce sem teto (5 min %.0f, 10 min %.0f, 1 h %.0f px/s)" % [speed_at_5min, speed_at_10min, speed_at_1h]
+	)
+	_check(
+		is_equal_approx(speed_at_1h, speed_at_overtime + (3600.0 - spawner.OVERTIME_START) * spawner.OVERTIME_SPEED_ACCELERATION),
+		"crescimento linear continua após horas de jogo"
+	)
+	spawner.elapsed = 100000.0
+	spawner._physics_process(0.0)
+	_check(
+		spawner.current_speed > speed_at_1h * 20.0,
+		"velocidade não possui limite superior (%.0f px/s após ~27 h)" % spawner.current_speed
+	)
 
 	var overtime_min := 1000.0
 	var overtime_max := 0.0
@@ -351,7 +376,7 @@ func _test_spawner() -> void:
 		overtime_min >= spawner.OVERTIME_GAP_MIN - 0.001 and overtime_max <= spawner.OVERTIME_GAP_MAX + 0.001,
 		"intervalos da prorrogação dentro da faixa final (%.2f–%.2f s)" % [spawner.OVERTIME_GAP_MIN, spawner.OVERTIME_GAP_MAX]
 	)
-	_check(overtime_avg < late_avg * 0.85, "intervalo médio da prorrogação é menor que o do teto anterior (%.2f s vs %.2f s)" % [overtime_avg, late_avg])
+	_check(overtime_avg < late_avg * 0.85, "intervalo médio da prorrogação é menor que o do patamar anterior (%.2f s vs %.2f s)" % [overtime_avg, late_avg])
 	_check(spawner.OVERTIME_GAP_MIN >= 0.7, "intervalo mínimo da prorrogação continua humanamente possível")
 
 	_check(

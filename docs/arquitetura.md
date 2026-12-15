@@ -92,7 +92,7 @@ O tratamento fica em `game.gd`, fora do jogador, para manter o personagem indepe
 
 Definidas em `obstacle_spawner.gd`:
 
-- Velocidade: `420 px/s` inicial, aceleração de `10 px/s²`, teto de `1200 px/s` (cerca de `78 s` para atingir o máximo).
+- Velocidade: `420 px/s` inicial, aceleração de `10 px/s²` até `1200 px/s` aos `78 s`. Depois disso a velocidade **nunca para de subir**: continua a `3 px/s²` até os 3 minutos e a `4 px/s²` indefinidamente, sem teto (detalhes na prorrogação abaixo).
 - Pontuação: `1 ponto` a cada `20 px` percorridos.
 - Intervalo entre obstáculos: começa entre `1,55–2,4 s` e cai gradualmente ao longo de `85 s` até `0,9–1,15 s`. O mínimo de `0,9 s` mantém tempo para um pulo completo, mas a velocidade maior reduz bastante a janela de reação no fim da partida.
 - Os dois primeiros obstáculos são sempre `rock_a` e `rock_b`, para apresentar o pulo.
@@ -100,14 +100,19 @@ Definidas em `obstacle_spawner.gd`:
 - Pesos: rochas `3.0` cada, atirador `2.2`, pendurado `2.4`, tanque `1.5`, tanque com soldado `1.1`.
 - No Game Over, o spawner para e imobiliza os obstáculos existentes; o jogador é congelado; a pontuação é enviada ao `SaveData`.
 
-#### Prorrogação (após 3 minutos)
+#### Prorrogação (após 3 minutos) e velocidade infinita
 
-A partir de `180 s` (`OVERTIME_START`) a partida sai do patamar e volta a escalar:
+A velocidade cresce durante toda a partida, sem teto:
 
-- **Velocidade:** volta a subir a `4 px/s²` do teto de `1200 px/s` até `1750 px/s` (`OVERTIME_MAX_SPEED`), alcançado por volta de `5 min 18 s`.
+- **0–78 s:** `420 → 1200 px/s` a `10 px/s²`.
+- **78 s–3 min:** continua subindo a `3 px/s²` (`MID_SPEED_ACCELERATION`), chegando a `1506 px/s` aos 3 minutos.
+- **Após 3 min:** acelera a `4 px/s²` (`OVERTIME_SPEED_ACCELERATION`) para sempre, sem velocidade máxima. Exemplos: `1746 px/s` aos 4 min, `1986 px/s` aos 5 min, `3186 px/s` aos 10 min e `15186 px/s` após 1 hora.
+
+Além da velocidade, a partir de `180 s` (`OVERTIME_START`):
+
 - **Intervalos:** continuam encurtando ao longo de `240 s` até `0,74–0,92 s` (piso atingido por volta de `7 min`). O mínimo de `0,74 s` ainda é possível com pulo e queda acelerada (swipe para baixo no ar).
 - **Obstáculos extras:** a chance de surgir um obstáculo adicional na mesma onda cresce de `0%` até `55%` ao longo de `300 s` (saturada por volta de `8 min`). O extra é sempre uma rocha ou o soldado atirador, posicionado de `48` a `72 px` atrás do principal — um grupo que continua sendo vencível com um pulo bem cronometrado.
-- Depois de todos os tetos, a dificuldade permanece no nível máximo: velocidade `1750 px/s`, intervalos `0,74–0,92 s` e `55%` de chance de obstáculo extra.
+- Depois de ~8 min, intervalos e obstáculos extras ficam no nível máximo, mas a velocidade continua aumentando indefinidamente — a corrida só termina quando o jogador colide.
 
 ### Persistência
 
@@ -121,7 +126,7 @@ A partir de `180 s` (`OVERTIME_START`) a partida sai do patamar e volta a escala
 - `Player`: pulo, bloqueio de pulo duplo, altura mínima, pouso, escorregão e troca de hitbox, queda acelerada, `freeze()`.
 - `Obstacle`: tipos, visuais, animações, e a geometria que garante que escorregar passa sob o pendurado, ficar em pé colide e o pulo cobre os tanques.
 - `ScrollingBackground`: 6 camadas, primeiro plano mais rápido que o gameplay e ordem de `z_index` preservada mesmo com cópias extras na tela e após rolagem.
-- `ObstacleSpawner`: velocidade, pontuação, limites, primeiros obstáculos, desbloqueios, pesos, teto de velocidade e intervalos da dificuldade máxima, prorrogação após 3 minutos (nova aceleração, intervalos mais curtos e obstáculos extras), e `stop()`.
+- `ObstacleSpawner`: velocidade, pontuação, limites, primeiros obstáculos, desbloqueios, pesos, aumento contínuo da velocidade sem teto (inclusive após horas de jogo), intervalos da dificuldade máxima, prorrogação após 3 minutos (aceleração maior, intervalos mais curtos e obstáculos extras), e `stop()`.
 - Integração da `game.tscn`: estado inicial, HUD, colisão → Game Over → recorde salvo e persistido.
 
 ## Decisões que facilitam as próximas etapas

@@ -6,8 +6,14 @@ extends Node
 signal obstacle_spawned(obstacle: Obstacle)
 
 const BASE_SPEED := 420.0
-const MAX_SPEED := 1200.0
 const SPEED_ACCELERATION := 10.0
+## Tempo para a primeira rampa levar BASE_SPEED até MAX_SPEED (78 s).
+const SPEED_RAMP_DURATION := 78.0
+## Velocidade ao fim da primeira rampa; não é um teto: a velocidade continua
+## subindo pelo resto da partida.
+const MAX_SPEED := 1200.0
+## Aceleração entre o fim da primeira rampa e os 3 minutos.
+const MID_SPEED_ACCELERATION := 3.0
 const POINTS_PER_PIXEL := 1.0 / 20.0
 const RAMP_DURATION := 85.0
 
@@ -16,12 +22,11 @@ const GAP_MIN_END := 0.9
 const GAP_MAX_START := 2.4
 const GAP_MAX_END := 1.15
 
-## Prorrogação: a partir de 3 minutos a velocidade volta a subir, os
-## intervalos entre obstáculos ficam mais curtos e podem surgir obstáculos
-## extras junto de cada onda, deixando o jogo progressivamente mais difícil.
+## Prorrogação: a partir de 3 minutos a aceleração aumenta e a velocidade
+## cresce indefinidamente (sem teto). Os intervalos entre obstáculos também
+## ficam mais curtos e podem surgir obstáculos extras junto de cada onda.
 const OVERTIME_START := 180.0
 const OVERTIME_SPEED_ACCELERATION := 4.0
-const OVERTIME_MAX_SPEED := 1750.0
 const OVERTIME_GAP_RAMP := 240.0
 const OVERTIME_GAP_MIN := 0.74
 const OVERTIME_GAP_MAX := 0.92
@@ -129,13 +134,16 @@ func _physics_process(delta: float) -> void:
 		_spawn_timer = _next_interval()
 
 
-## Velocidade da corrida ao longo do tempo. Até 3 minutos segue a rampa
-## original (com teto em MAX_SPEED); depois entra na prorrogação e volta a
-## acelerar até OVERTIME_MAX_SPEED.
+## Velocidade da corrida ao longo do tempo. A velocidade nunca para de subir:
+## acelera a 10 px/s² até 1200 px/s (78 s), continua a 3 px/s² até os 3 minutos
+## e, a partir daí, acelera a 4 px/s² indefinidamente, sem teto.
 func _speed_at(time: float) -> float:
+	if time <= SPEED_RAMP_DURATION:
+		return BASE_SPEED + time * SPEED_ACCELERATION
 	if time <= OVERTIME_START:
-		return minf(MAX_SPEED, BASE_SPEED + time * SPEED_ACCELERATION)
-	return minf(OVERTIME_MAX_SPEED, MAX_SPEED + (time - OVERTIME_START) * OVERTIME_SPEED_ACCELERATION)
+		return MAX_SPEED + (time - SPEED_RAMP_DURATION) * MID_SPEED_ACCELERATION
+	var speed_at_overtime := MAX_SPEED + (OVERTIME_START - SPEED_RAMP_DURATION) * MID_SPEED_ACCELERATION
+	return speed_at_overtime + (time - OVERTIME_START) * OVERTIME_SPEED_ACCELERATION
 
 
 ## Chance (0 a 1) de surgir um obstáculo extra ao lado do principal.
