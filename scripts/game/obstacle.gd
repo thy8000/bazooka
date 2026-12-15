@@ -60,7 +60,11 @@ const TANK_TYPES := {
 
 var move_speed: float = 0.0
 var type_id: String = ""
-var near_miss_checked: bool = false
+## Indica que a passagem pelo jogador já foi avaliada (bônus contado uma vez).
+var pass_checked: bool = false
+## Menor folga vertical (px) entre as hitboxes enquanto o obstáculo passava
+## pelo jogador. Base para o bônus de quase colisão e para as faixas de pulo.
+var pass_min_gap: float = INF
 var _hit_emitted: bool = false
 
 
@@ -74,7 +78,8 @@ func setup(obstacle_type: String, ground_y: float, start_x: float, speed: float)
 	move_speed = speed
 	position = Vector2(start_x, ground_y)
 	_hit_emitted = false
-	near_miss_checked = false
+	pass_checked = false
+	pass_min_gap = INF
 
 	if STATIC_TYPES.has(obstacle_type):
 		_setup_static(STATIC_TYPES[obstacle_type])

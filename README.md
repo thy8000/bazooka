@@ -14,7 +14,7 @@ O **MVP jogável** está implementado e a **Sprint 1 (polimento de gameplay e ap
 - Cenário com rolagem contínua e paralaxe em 6 camadas.
 - Geração procedural de obstáculos com dificuldade crescente e velocidade que aumenta continuamente sem teto (com aceleração maior, mais spawns, obstáculos duplos espaçados e sequências de cima/baixo após 1 min 30 s).
 - Colisões e tela de Game Over com fade-in.
-- Pontuação por distância + bônus de **quase colisão** (+10 pontos ao passar raspando) e salvamento local do recorde.
+- Pontuação por distância + bônus de **pulo por folga** (+5 seguro, +15 apertado, +30 no limite) e **quase colisão** ao escorregar sob o pendurado (+10), com salvamento local do recorde.
 - **Áudio** completo com sons e músicas provisórios procedurais (pool de SFX, música em loop com fade, clique nos botões).
 - **Feedback** de pulo, pouso, escorregão e dash: partículas de poeira, tremor de tela e flash na colisão, vibração no Android.
 - **Pausa** pelo botão `II` no HUD, teclas `Esc`/`P` ou automaticamente ao perder o foco do app, com menu de pausa (Continuar, Reiniciar, Menu).
@@ -56,11 +56,11 @@ godot --headless --path . --import   # reimporta os assets
 | Reiniciar (Game Over/Pausa) | Botão **Jogar Novamente** / **Reiniciar** | `R` ou `Enter` |
 | Voltar ao menu (Game Over/Pausa) | Botão **Menu Principal** | `Esc` |
 
-Deslizar para baixo no ar acelera a queda (dash) e já inicia o escorregão ao pousar. Perder o foco do app durante a partida pausa automaticamente. Passar raspando por um obstáculo (folga vertical de até 44 px) concede +10 pontos de bônus.
+Deslizar para baixo no ar acelera a queda (dash) e já inicia o escorregão ao pousar. Perder o foco do app durante a partida pausa automaticamente. Cada pulo rende bônus conforme a menor folga vertical durante a passagem: **PULO SEGURO** +5 (mais de 110 px), **PULO APERTADO** +15 (61–110 px) ou **PULO NO LIMITE!** +30 (até 60 px). Escorregar raspando sob o soldado pendurado rende **QUASE!** +10.
 
 ## Testes
 
-Os testes rodam sem interface gráfica. O `smoke_test` valida 278 verificações e cobre salvamento do recorde e dicas de tutorial (incluindo saves inválidos/corrompidos e escrita atômica), reconhecimento de swipe (`SwipeDetector`), áudio (`AudioManager`), movimentação do jogador, limites do dash, geometria dos obstáculos, tremor de tela, geração procedural, pausa, quase colisão, tutorial contextual, transições e integração das cenas de jogo e menu. O `stress_test` simula 10 minutos de partida para verificar geração/liberação de obstáculos (8 verificações):
+Os testes rodam sem interface gráfica. O `smoke_test` valida 298 verificações e cobre salvamento do recorde e dicas de tutorial (incluindo saves inválidos/corrompidos e escrita atômica), reconhecimento de swipe (`SwipeDetector`), áudio (`AudioManager`, incluindo volumes por som/faixa), movimentação do jogador, limites do dash, geometria dos obstáculos, tremor de tela, geração procedural, pausa, bônus de pulo (três faixas), quase colisão, tutorial contextual, transições e integração das cenas de jogo e menu. O `stress_test` simula 10 minutos de partida para verificar geração/liberação de obstáculos (8 verificações):
 
 ```bash
 godot --headless --path . res://tests/smoke_test.tscn

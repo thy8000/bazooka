@@ -218,6 +218,22 @@ func _test_audio_manager() -> void:
 	AudioManager.stop_music()
 	_check(AudioManager.get_current_music() == &"", "stop_music limpa a faixa atual")
 	_check(AudioManager._sfx_pool.size() == AudioManager.SFX_POOL_SIZE, "pool de efeitos tem tamanho fixo")
+	_check(
+		AudioManager.get_sfx_volume_db(&"jump") < AudioManager.get_sfx_volume_db(&"slide"),
+		"pulo tem volume reduzido em relação aos outros efeitos"
+	)
+	_check(
+		AudioManager.get_sfx_volume_db(&"click") == AudioManager.SFX_VOLUME_DB,
+		"efeitos sem ajuste usam o volume padrão"
+	)
+	_check(
+		AudioManager.get_music_volume_db(&"menu") > AudioManager.get_music_volume_db(&"run"),
+		"música do menu tem volume maior que a da corrida"
+	)
+	_check(
+		AudioManager.get_music_volume_db(&"run") == AudioManager.MUSIC_VOLUME_DB,
+		"faixa sem ajuste usa o volume padrão de música"
+	)
 
 
 func _test_player() -> void:
@@ -915,25 +931,99 @@ func _test_game_integration() -> void:
 	_check(not SaveData.has_seen_hint(SaveData.HINT_SLIDE), "dica de escorregão continua pendente")
 	for child in game.obstacles_root.get_children():
 		child.queue_free()
+	await get_tree().process_frame
 
-	# Quase colisão: rocha passa raspando por baixo do jogador no ar.
+	# Bônus de pulo por faixa de folga. A folga considerada é a MENOR durante
+	# toda a sobreposição horizontal, mesmo que o jogador já tenha pousado
+	# quando o obstáculo termina de passar.
+	var obstacle_scene: PackedScene = preload("res://scenes/prefabs/obstacle.tscn")
+	var jump_cases := [
+		{"altitude": 50.0, "tier": game.JUMP_BONUS_NEAR, "label": game.JUMP_LABEL_NEAR, "name": "no limite"},
+		{"altitude": 24.0 + 85.0, "tier": game.JUMP_BONUS_MEDIUM, "label": game.JUMP_LABEL_MEDIUM, "name": "apertado"},
+		{"altitude": 24.0 + 150.0, "tier": game.JUMP_BONUS_LONG, "label": game.JUMP_LABEL_LONG, "name": "seguro"},
+	]
+	for jump_case in jump_cases:
+		var jump_rock: Obstacle = obstacle_scene.instantiate()
+		game.obstacles_root.add_child(jump_rock)
+		jump_rock.setup(ObstacleTypes.ROCK_A, game._ground_y, game.player.position.x + 80.0, 0.0)
+		game.player.position.y = game._ground_y - jump_case.altitude
+		var jump_bonus_before: int = game.spawner.bonus_score
+		game._check_obstacle_passes()
+		_check(
+			game.spawner.bonus_score == jump_bonus_before,
+			"pulo %s ainda não pontua antes da sobreposição" % jump_case.name
+		)
+		jump_rock.position.x = game.player.position.x
+		game._check_obstacle_passes()
+		# Pousa antes de o obstáculo terminar de passar; a menor folga registrada
+		# durante a sobreposição deve prevalecer (antes o jogo olhava só o fim).
+		game.player.position.y = game._ground_y
+		jump_rock.position.x = game.player.position.x - 80.0
+		game._check_obstacle_passes()
+		_check(
+			game.spawner.bonus_score == jump_bonus_before + jump_case.tier,
+			"pulo %s concede +%d pontos" % [jump_case.name, jump_case.tier]
+		)
+		_check(jump_rock.pass_checked, "passagem do pulo %s avaliada uma vez" % jump_case.name)
+		_check(
+			game.hud.bonus_label.visible and game.hud.bonus_label.text.contains(jump_case.label),
+			"HUD mostra aviso do pulo %s" % jump_case.name
+		)
+		game._check_obstacle_passes()
+		_check(
+			game.spawner.bonus_score == jump_bonus_before + jump_case.tier,
+			"pulo %s não pontua duas vezes" % jump_case.name
+		)
+		jump_rock.queue_free()
+	game.player.position.y = game._ground_y
+
+	# Fallback: se a sobreposição não foi amostrada, usa a folga no instante
+	# em que o obstáculo já está passando.
 	game.player.position.y = game._ground_y - 50.0
-	var near_rock: Obstacle = preload("res://scenes/prefabs/obstacle.tscn").instantiate()
-	game.obstacles_root.add_child(near_rock)
-	near_rock.setup(ObstacleTypes.ROCK_A, game._ground_y, game.player.position.x - 55.0, 0.0)
-	var bonus_before: int = game.spawner.bonus_score
-	game._check_near_misses()
-	_check(game.spawner.bonus_score == bonus_before + game.NEAR_MISS_BONUS, "passar raspando concede bônus de quase colisão")
-	_check(near_rock.near_miss_checked, "quase colisão é contada uma vez por obstáculo")
-	_check(game.hud.bonus_label.visible, "HUD mostra aviso de quase colisão")
-	game._check_near_misses()
-	_check(game.spawner.bonus_score == bonus_before + game.NEAR_MISS_BONUS, "mesmo obstáculo não concede bônus duas vezes")
-	near_rock.queue_free()
+	var passed_rock: Obstacle = obstacle_scene.instantiate()
+	game.obstacles_root.add_child(passed_rock)
+	passed_rock.setup(ObstacleTypes.ROCK_A, game._ground_y, game.player.position.x - 55.0, 0.0)
+	var fallback_before: int = game.spawner.bonus_score
+	game._check_obstacle_passes()
+	_check(
+		game.spawner.bonus_score == fallback_before + game.JUMP_BONUS_NEAR,
+		"passagem não amostrada usa a folga no instante da passagem"
+	)
+	passed_rock.queue_free()
+	game.player.position.y = game._ground_y
+
+	# Quase colisão de escorregão sob o soldado pendurado.
+	var hanging: Obstacle = obstacle_scene.instantiate()
+	game.obstacles_root.add_child(hanging)
+	hanging.setup(ObstacleTypes.HANGING, game._ground_y, game.player.position.x + 80.0, 0.0)
+	game.player.reset_state()
+	game.player.slide()
+	var slide_bonus_before: int = game.spawner.bonus_score
+	game._check_obstacle_passes()
+	hanging.position.x = game.player.position.x
+	game._check_obstacle_passes()
+	hanging.position.x = game.player.position.x - 80.0
+	game._check_obstacle_passes()
+	_check(
+		game.spawner.bonus_score == slide_bonus_before + game.SLIDE_NEAR_MISS_BONUS,
+		"escorregão raspando concede bônus de quase colisão"
+	)
+	_check(hanging.pass_checked, "quase colisão de escorregão é contada uma vez por obstáculo")
+	_check(
+		game.hud.bonus_label.visible and game.hud.bonus_label.text.contains(game.SLIDE_NEAR_MISS_LABEL),
+		"HUD mostra aviso de quase colisão"
+	)
+	game._check_obstacle_passes()
+	_check(
+		game.spawner.bonus_score == slide_bonus_before + game.SLIDE_NEAR_MISS_BONUS,
+		"mesmo obstáculo de escorregão não concede bônus duas vezes"
+	)
+	hanging.queue_free()
+	game.player.reset_state()
 	game.player.position.y = game._ground_y
 
 	# Simula distância e posiciona uma rocha sobre o jogador.
 	game.spawner.distance = 500.0
-	var obstacle_scene: PackedScene = preload("res://scenes/prefabs/obstacle.tscn")
 	var rock: Obstacle = obstacle_scene.instantiate()
 	game.obstacles_root.add_child(rock)
 	rock.setup("rock_a", game._ground_y, game.player.position.x, 0.0)
@@ -947,7 +1037,7 @@ func _test_game_integration() -> void:
 	_check(not game.spawner.enabled, "gerador parado no Game Over")
 	_check(not game.player.controls_enabled, "jogador congelado no Game Over")
 	_check(game.score >= 25, "pontuação final calculada (%d)" % game.score)
-	_check(game.score >= game.spawner.bonus_score, "pontuação final inclui bônus de quase colisão")
+	_check(game.score >= game.spawner.bonus_score, "pontuação final inclui bônus de pulo e quase colisão")
 	_check(SaveData.high_score == game.score, "recorde salvo ao fim da partida")
 	_check(game.game_over.new_record_label.visible, "aviso de novo recorde exibido")
 	_check(game.game_over.score_label.text.contains(str(game.score)), "Game Over mostra a pontuação final")

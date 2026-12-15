@@ -97,7 +97,7 @@ O pacote original não tinha áudio. Para não atrasar o polimento nem depender 
 | | `dash.wav` | Dash aéreo | 0,18 s |
 | | `land.wav` | Pouso | 0,14 s |
 | | `hit.wav` | Colisão | 0,45 s |
-| | `near_miss.wav` | Bônus de quase colisão | 0,22 s |
+| | `near_miss.wav` | Bônus de pulo no limite e quase colisão | 0,22 s |
 | | `new_record.wav` | Novo recorde | 0,85 s |
 | | `click.wav` | Clique em botões | 0,08 s |
 | `assets/audio/music/` | `menu_theme.wav` | Música do menu (loop) | 17,88 s |

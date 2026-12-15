@@ -135,6 +135,7 @@ Além da velocidade, a partir de `90 s` (`OVERTIME_START`):
 - **SFX:** pool fixo de 8 `AudioStreamPlayer` em round-robin (`play_sfx(nome, variação_de_pitch)`), sem alocar nós por som. Sons ausentes são ignorados sem erro.
 - **Música:** um `AudioStreamPlayer` dedicado com fade-in, loop contínuo (`AudioStreamWAV.LOOP_FORWARD`) e troca de faixa entre menu e corrida. `stop_music()` faz fade-out no Game Over; `play_music()` repetindo a faixa atual não reinicia.
 - **Botões:** `bind_button()` associa o som de clique a qualquer `BaseButton`.
+- **Volumes:** `SFX_VOLUME_DB`/`MUSIC_VOLUME_DB` são os padrões; `SFX_VOLUME_OVERRIDES`/`MUSIC_VOLUME_OVERRIDES` ajustam casos pontuais (pulo mais baixo em `-9 dB` para não estourar; música do menu em `-7 dB` para ficar audível como a da corrida). `get_sfx_volume_db()`/`get_music_volume_db()` expõem esses valores.
 - **Headless:** em testes/CI (`DisplayServer.get_name() == "headless"`) os streams são carregados e validados, mas a saída física não é iniciada (o driver Dummy segura playbacks em loop até o encerramento). O `_exit_tree` libera players e streams.
 - **Origem dos sons:** `tools/generate_audio.gd` sintetiza todos os arquivos de forma procedural e reproduzível; podem ser substituídos por sons licenciados mantendo os nomes.
 
@@ -144,7 +145,10 @@ Além da velocidade, a partir de `90 s` (`OVERTIME_START`):
 - **Tremor de tela:** `ScreenShake` é uma `Camera2D` com `anchor_mode = FIXED_TOP_LEFT` na origem (não desloca a visão) usada apenas para `offset` aleatório decrescente. A colisão dispara `shake(14 px, 0,35 s)`.
 - **Flash de impacto:** `ImpactFlash` (ColorRect no `CanvasLayer` de UI) pulsa até transparente em 0,28 s na colisão.
 - **Vibração:** `Input.vibrate_handheld` (sem efeito em desktop/headless): 18 ms no dash e 120 ms na colisão.
-- **Quase colisão (near miss):** `Obstacle.get_hit_rects()` devolve os retângulos globais das hitboxes ativas (corpo e, no soldado pendurado, também a corda). A cada frame de jogo, obstáculos que terminam de passar pelo jogador com folga vertical de até `44 px` (e sem sobreposição) concedem `+10` pontos via `ObstacleSpawner.add_bonus_points()`, com aviso `+10 QUASE!` no HUD e som próprio. Cada obstáculo tem um flag `near_miss_checked` para contar uma única vez.
+- **Bônus de passagem (pulo por folga e quase colisão):** `Obstacle.get_hit_rects()` devolve os retângulos globais das hitboxes ativas (corpo e, no soldado pendurado, também a corda). `game._check_obstacle_passes()` acompanha a sobreposição horizontal a cada frame e guarda em `Obstacle.pass_min_gap` a **menor folga vertical** durante toda a passagem (não apenas no instante final, que em pulos já está grande ou zerada após o pouso). Quando o obstáculo termina de passar (`Obstacle.pass_checked`, uma vez por obstáculo), `ObstacleSpawner.add_bonus_points()` concede:
+  - **Pulo sobre obstáculo de chão:** `PULO NO LIMITE!` `+30` (folga ≤ `60 px`), `PULO APERTADO` `+15` (folga ≤ `110 px`) ou `PULO SEGURO` `+5` (folga maior); o som de `near_miss` toca apenas na faixa mais arriscada.
+  - **Escorregão sob soldado pendurado:** `QUASE!` `+10` (folga ≤ `44 px`, valor real `39 px` da geometria).
+  - Se a sobreposição não foi amostrada (ex.: passo grande ou teste), usa-se como fallback a folga no instante em que o obstáculo já passou.
 
 ### Pausa e tutorial contextual
 
@@ -166,17 +170,17 @@ O caminho fica em uma variável (`save_path`) para permitir testes com arquivos 
 
 ### Testes
 
-`tests/smoke_test.gd` é uma cena headless que valida 278 verificações:
+`tests/smoke_test.gd` é uma cena headless que valida 298 verificações:
 
 - `SaveData`: novo recorde, empate/valor menor, persistência e recarga, rejeição de negativo, limite de sanidade, escrita atômica sem `.tmp` residual, tratamento de saves com tipo inválido, `NaN`, infinito, valor gigante e arquivo corrompido; dicas de tutorial (marcar, persistir, recarregar, ID desconhecido e valor inválido).
 - `SwipeDetector`: estado inativo/ativo, um ponteiro por vez, limiar mínimo, direção vertical/horizontal, uma ação por toque, soltura sem drag, cancelamento e ID de mouse.
-- `AudioManager`: todos os SFX e músicas carregados, loop da música, play/stop, troca de faixa, repetição sem reiniciar, efeito inexistente ignorado e pool de tamanho fixo.
+- `AudioManager`: todos os SFX e músicas carregados, loop da música, play/stop, troca de faixa, repetição sem reiniciar, efeito inexistente ignorado, pool de tamanho fixo e volumes por som/faixa (pulo reduzido, menu mais alto que a corrida).
 - `Player`: pulo, bloqueio de pulo duplo, altura mínima, pouso, escorregão e troca de hitbox, `get_hit_rect()`, sinal de dash aéreo, queda acelerada, teto do dash aéreo repetido, preservação da altura ao mudar a linha do chão, `freeze()` e presença do `Fx`.
 - `Obstacle`: tipos, visuais, animações, `get_hit_rects()` (1 ou 2 hitboxes), geometria que garante que escorregar passa sob o pendurado, ficar em pé colide, o pulo cobre os tanques e a hitbox da corda derruba o jogador (teste funcional de colisão só com a corda).
 - `ScrollingBackground`: 6 camadas, primeiro plano mais rápido que o gameplay e ordem de `z_index` preservada mesmo com cópias extras na tela e após rolagem.
 - `ScreenShake`: câmera ancorada no canto superior esquerdo, ativação, deslocamento e decaimento até zero.
 - `ObstacleSpawner`: velocidade, pontuação, bônus, limites, primeiros obstáculos, desbloqueios, pesos, aumento contínuo da velocidade sem teto com aceleração de 5 px/s² após 3 min (inclusive após horas de jogo), intervalos da dificuldade máxima, prorrogação após 1 min 30 s (aceleração maior, intervalos mais curtos, chances de 50%/75%/100% para duplos e sequências, duplos no chão espaçados para exigir dash-cancel + novo pulo, sequências cima ↔ baixo e cadência de geração), e `stop()` (incluindo pausa do processamento dos obstáculos).
-- Integração da `game.tscn`: estado inicial, HUD, dicas e bônus, pausa pelo botão e retomada, reset de toque e pausa automática ao perder foco, tutorial contextual persistido, quase colisão (uma vez por obstáculo, com bônus e aviso), colisão → Game Over (tremor, parada da música, pontuação final no HUD e no painel, recorde salvo e persistido).
+- Integração da `game.tscn`: estado inicial, HUD, dicas e bônus, pausa pelo botão e retomada, reset de toque e pausa automática ao perder foco, tutorial contextual persistido, bônus de pulo nas três faixas (usando a menor folga durante a sobreposição, uma vez por obstáculo, com bônus e aviso), fallback de passagem não amostrada, quase colisão de escorregão (uma vez por obstáculo), colisão → Game Over (tremor, parada da música, pontuação final no HUD e no painel, recorde salvo e persistido).
 - Integração do menu principal: árvore despausada, personagem correndo, botão JOGAR, música do menu e camada de transição ociosa.
 
 `tests/stress_test.gd` simula 10 minutos na prorrogação completa (36.000 passos de física, 398 ondas) e verifica que o número de obstáculos vivos fica limitado (máximo observado: 7), que todos são liberados após sair da tela e que velocidade/pontuação evoluem corretamente.

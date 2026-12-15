@@ -42,7 +42,7 @@ O desenvolvimento foi dividido em etapas pequenas, priorizando um núcleo jogáv
 - [ ] Avaliar fonte personalizada para a interface.
 - [x] Tela de pausa (botão no HUD, `Esc`/`P` e pausa automática ao perder foco) e tutorial contextual persistido (dicas de pulo, escorregão e dash-cancel).
 - [ ] Testar em proporções 20:9, 19.5:9 e 4:3.
-- [x] Bônus de quase colisão (near miss) com aviso no HUD.
+- [x] Bônus de passagem com aviso no HUD: pulo por folga (`PULO SEGURO` +5, `PULO APERTADO` +15, `PULO NO LIMITE!` +30) e quase colisão ao escorregar (+10).
 - [x] Auditoria de segurança, performance e estabilidade (ver `docs/auditoria.md`).
 
 > Plano detalhado das 3 sprints (polimento → retenção → publicação): [plano-sprints.md](plano-sprints.md).

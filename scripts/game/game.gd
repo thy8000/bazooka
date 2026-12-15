@@ -5,10 +5,21 @@ extends Node2D
 
 enum State { PLAYING, GAME_OVER, PAUSED }
 
-## Quase colisão: distância vertical máxima (px) entre as hitboxes no momento
-## em que o obstáculo termina de passar pelo jogador para contar o bônus.
-const NEAR_MISS_GAP := 44.0
-const NEAR_MISS_BONUS := 10
+## Quase colisão ao escorregar por baixo do soldado pendurado: folga vertical
+## máxima (px) no ponto mais apertado da passagem para contar o bônus.
+const SLIDE_NEAR_MISS_GAP := 44.0
+const SLIDE_NEAR_MISS_BONUS := 10
+const SLIDE_NEAR_MISS_LABEL := "QUASE!"
+## Bônus de pulo por faixa de folga vertical (px) no ponto mais apertado da
+## passagem: quanto menor a folga, mais arriscado o pulo e maior o bônus.
+const JUMP_NEAR_GAP := 60.0
+const JUMP_MEDIUM_GAP := 110.0
+const JUMP_BONUS_NEAR := 30
+const JUMP_BONUS_MEDIUM := 15
+const JUMP_BONUS_LONG := 5
+const JUMP_LABEL_NEAR := "PULO NO LIMITE!"
+const JUMP_LABEL_MEDIUM := "PULO APERTADO"
+const JUMP_LABEL_LONG := "PULO SEGURO"
 ## Tremor de tela e flash no impacto da colisão.
 const HIT_SHAKE_STRENGTH := 14.0
 const HIT_SHAKE_DURATION := 0.35
@@ -80,7 +91,7 @@ func _connect_player_feedback() -> void:
 func _physics_process(_delta: float) -> void:
 	if state != State.PLAYING:
 		return
-	_check_near_misses()
+	_check_obstacle_passes()
 	score = spawner.get_score()
 	hud.set_score(score)
 	background.scroll_speed = spawner.current_speed
@@ -186,28 +197,56 @@ func _try_show_hint(hint_id: String, text: String) -> void:
 	SaveData.mark_hint_seen(hint_id)
 
 
-## Verifica obstáculos que acabaram de passar pelo jogador raspando e concede
-## o bônus de quase colisão (uma vez por obstáculo).
-func _check_near_misses() -> void:
+## Acompanha a passagem de cada obstáculo pelo jogador e pontua uma única vez
+## quando ele termina de passar. A folga considerada é a MENOR durante toda a
+## sobreposição horizontal (não apenas no fim da passagem, que em pulos já
+## está grande ou zerada): pulos rendem bônus por faixa de folga e
+## escorregões raspando rendem quase colisão.
+func _check_obstacle_passes() -> void:
 	var player_rect := player.get_hit_rect()
 	for child in obstacles_root.get_children():
 		if not child is Obstacle:
 			continue
 		var obstacle := child as Obstacle
-		if obstacle.near_miss_checked:
+		if obstacle.pass_checked:
 			continue
-		var passed := true
-		var min_gap := INF
-		for rect in obstacle.get_hit_rects():
+		var hit_rects := obstacle.get_hit_rects()
+		if hit_rects.is_empty():
+			continue
+		var overlapping := false
+		var gap_while_overlapping := INF
+		var fully_passed := true
+		for rect in hit_rects:
 			if rect.end.x > player_rect.position.x:
-				passed = false
-				break
-			min_gap = minf(min_gap, _vertical_gap(player_rect, rect))
-		if not passed:
+				fully_passed = false
+			if rect.end.x > player_rect.position.x and rect.position.x < player_rect.end.x:
+				overlapping = true
+				gap_while_overlapping = minf(gap_while_overlapping, _vertical_gap(player_rect, rect))
+		if overlapping:
+			obstacle.pass_min_gap = minf(obstacle.pass_min_gap, gap_while_overlapping)
 			continue
-		obstacle.near_miss_checked = true
-		if min_gap > 0.0 and min_gap <= NEAR_MISS_GAP:
-			_register_near_miss()
+		if not fully_passed:
+			continue
+		obstacle.pass_checked = true
+		var clearance := obstacle.pass_min_gap
+		if is_inf(clearance):
+			# Fallback quando a sobreposição não foi amostrada (ex.: teste ou
+			# passo grande demais): usa a folga no instante em que passou.
+			clearance = _current_pass_gap(player_rect, hit_rects)
+		if clearance <= 0.0 or is_inf(clearance):
+			continue
+		if obstacle.type_id == ObstacleTypes.HANGING:
+			if clearance <= SLIDE_NEAR_MISS_GAP:
+				_register_bonus(SLIDE_NEAR_MISS_BONUS, SLIDE_NEAR_MISS_LABEL, true)
+		else:
+			_register_jump_bonus(clearance)
+
+
+func _current_pass_gap(player_rect: Rect2, hit_rects: Array[Rect2]) -> float:
+	var min_gap := INF
+	for rect in hit_rects:
+		min_gap = minf(min_gap, _vertical_gap(player_rect, rect))
+	return min_gap
 
 
 func _vertical_gap(a: Rect2, b: Rect2) -> float:
@@ -218,12 +257,22 @@ func _vertical_gap(a: Rect2, b: Rect2) -> float:
 	return 0.0
 
 
-func _register_near_miss() -> void:
-	spawner.add_bonus_points(NEAR_MISS_BONUS)
+func _register_jump_bonus(clearance: float) -> void:
+	if clearance <= JUMP_NEAR_GAP:
+		_register_bonus(JUMP_BONUS_NEAR, JUMP_LABEL_NEAR, true)
+	elif clearance <= JUMP_MEDIUM_GAP:
+		_register_bonus(JUMP_BONUS_MEDIUM, JUMP_LABEL_MEDIUM, false)
+	else:
+		_register_bonus(JUMP_BONUS_LONG, JUMP_LABEL_LONG, false)
+
+
+func _register_bonus(points: int, label: String, play_near_miss_sound: bool) -> void:
+	spawner.add_bonus_points(points)
 	score = spawner.get_score()
 	hud.set_score(score)
-	hud.show_bonus("+%d QUASE!" % NEAR_MISS_BONUS)
-	AudioManager.play_sfx(&"near_miss", 0.06)
+	hud.show_bonus("+%d %s" % [points, label])
+	if play_near_miss_sound:
+		AudioManager.play_sfx(&"near_miss", 0.06)
 
 
 func _on_player_hit() -> void:

@@ -22,7 +22,7 @@ Objetivo: fazer o jogo "responder" melhor ao toque, com som, impacto visual, pau
   - `tools/generate_audio.gd` sintetiza WAVs 16-bit mono (22.050 Hz) de forma reproduzível, sem licenças de terceiros:
     - SFX: `jump`, `slide`, `dash`, `land`, `hit`, `near_miss`, `new_record`, `click`.
     - Músicas em loop: `menu_theme` e `run_theme`.
-  - Autoload `AudioManager` (`scripts/autoload/audio_manager.gd`): pool fixo de 8 `AudioStreamPlayer` para SFX, player dedicado para música com fade-in, troca de faixa sem estourar, pausa lógica no Game Over e som de clique nos botões.
+  - Autoload `AudioManager` (`scripts/autoload/audio_manager.gd`): pool fixo de 8 `AudioStreamPlayer` para SFX, player dedicado para música com fade-in, troca de faixa sem estourar, pausa lógica no Game Over e som de clique nos botões. Volumes ajustáveis por som/faixa (`SFX_VOLUME_OVERRIDES`/`MUSIC_VOLUME_OVERRIDES`): pulo mais baixo para não estourar e música do menu mais alta que a da corrida.
   - Em execuções headless (testes/CI) os arquivos são carregados e validados, mas a saída física não é iniciada (o driver Dummy segura playbacks em loop até o encerramento).
   - Os arquivos podem ser substituídos por sons licenciados mantendo os mesmos nomes/caminhos.
 - [x] **Feedback visual e tátil**
@@ -40,9 +40,11 @@ Objetivo: fazer o jogo "responder" melhor ao toque, com som, impacto visual, pau
     - primeiro obstáculo: "Deslize para cima para pular";
     - primeiro soldado pendurado: "Deslize para baixo para escorregar";
     - primeiro obstáculo após 1 min 30 s: "No ar, deslize para baixo para cair rápido".
-- [x] **Quase colisão (near miss)**
+- [x] **Bônus de passagem (pulo por folga e quase colisão)**
   - `Obstacle.get_hit_rects()` expõe as hitboxes ativas (corpo + corda no pendurado).
-  - `game.gd` detecta quando o obstáculo termina de passar com folga vertical de até 44 px e concede +10 pontos (`ObstacleSpawner.add_bonus_points`), com aviso no HUD e som próprio.
+  - `game.gd` acompanha toda a sobreposição horizontal e guarda a menor folga vertical da passagem (`Obstacle.pass_min_gap`), evitando o bug em que o pulo só era medido no fim da passagem (quando o jogador já estava alto ou pousando).
+  - Pulos rendem bônus por risco: `PULO SEGURO` +5 (folga > 110 px), `PULO APERTADO` +15 (61–110 px) e `PULO NO LIMITE!` +30 (≤ 60 px), com aviso no HUD e som de quase colisão na faixa mais arriscada.
+  - Escorregões raspando sob o soldado pendurado continuam rendendo `QUASE!` +10 (folga ≤ 44 px).
 - [x] **Transições entre cenas**
   - Autoload `SceneTransition` (`scripts/autoload/scene_transition.gd`): fade escuro de 0,22 s na saída e 0,25 s na entrada, bloqueio de cliques durante a transição e recuperação/sinal `transition_failed` se a troca falhar.
   - Usado pelo menu (Jogar), Game Over (Jogar Novamente / Menu) e menu de pausa.
@@ -69,7 +71,7 @@ Objetivo: fazer o jogo "responder" melhor ao toque, com som, impacto visual, pau
 
 ### Validação
 
-- `tests/smoke_test.tscn`: **278 verificações, 0 falhas** (eram 200), incluindo áudio, pausa, tutorial, quase colisão, tremor, transições de estado e menu.
+- `tests/smoke_test.tscn`: **298 verificações, 0 falhas** (eram 200), incluindo áudio e volumes, pausa, tutorial, bônus de pulo nas três faixas, quase colisão, tremor, transições de estado e menu.
 - `tests/stress_test.tscn`: **8 verificações, 0 falhas** (10 min simulados).
 - `main_menu.tscn` e `game.tscn` executados headless por 120/240 frames sem erros ou avisos.
 - Fluxo real de transição validado: menu → jogo → reload com fade, sem transição presa.
