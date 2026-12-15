@@ -50,7 +50,7 @@ godot --headless --path . --import   # reimporta os assets
 | Reiniciar (Game Over) | Botão **Jogar Novamente** | `R` ou `Enter` |
 | Voltar ao menu (Game Over) | Botão **Menu Principal** | `Esc` |
 
-Deslizar para baixo no ar acelera a queda.
+Deslizar para baixo no ar acelera a queda e já inicia o escorregão ao pousar.
 
 ## Testes
 

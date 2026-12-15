@@ -17,6 +17,7 @@ func _ready() -> void:
 	_test_save_data()
 	await _test_player()
 	await _test_obstacles()
+	await _test_background()
 	await _test_spawner()
 	await _test_game_integration()
 	_print_summary()
@@ -117,11 +118,20 @@ func _test_player() -> void:
 	_check(not player.is_grounded, "novo pulo inicia")
 	player.slide()
 	_check(player.velocity.y >= 800.0, "deslizar no ar acelera a queda")
+	_check(not player.is_sliding, "escorregão no ar fica agendado até o pouso")
 	frames = 0
 	while not player.is_grounded and frames < 240:
 		await get_tree().physics_frame
 		frames += 1
 	_check(player.is_grounded, "pousa após queda acelerada")
+	_check(player.is_sliding, "inicia escorregão automaticamente ao pousar")
+	_check(player.standing_shape.disabled and not player.sliding_shape.disabled, "hitbox baixa ativa no escorregão após pouso")
+	_check(player.sprite.animation == &"slide" and player.sprite.is_playing(), "animação de escorregão toca após pouso")
+	frames = 0
+	while player.is_sliding and frames < 180:
+		await get_tree().physics_frame
+		frames += 1
+	_check(not player.is_sliding and not player.standing_shape.disabled, "escorregão após pouso termina e restaura a hitbox")
 
 	player.freeze()
 	_check(not player.controls_enabled, "freeze desativa controles")
@@ -174,6 +184,46 @@ func _test_obstacles() -> void:
 		_check(_measured_jump_apex > absf(tank_top) + 20.0, "pulo passa por cima de %s (topo %.0f px)" % [tank_type, absf(tank_top)])
 
 	world.queue_free()
+	await get_tree().process_frame
+
+
+func _test_background() -> void:
+	print("Cenário")
+	var background: ScrollingBackground = preload("res://scenes/prefabs/scrolling_background.tscn").instantiate()
+	add_child(background)
+	await get_tree().process_frame
+
+	_check(background._layers.size() == 6, "cenário tem 6 camadas")
+	var previous_max_z := -100000
+	for layer in background._layers:
+		var sprites: Array = layer["sprites"]
+		_check(sprites.size() >= 2, "camada %s tem cópias para cobrir a tela" % layer["name"])
+		var min_z := 100000
+		var max_z := -100000
+		for sprite in sprites:
+			min_z = mini(min_z, sprite.z_index)
+			max_z = maxi(max_z, sprite.z_index)
+		_check(min_z > previous_max_z, "camada %s não é sobreposta pelas camadas de trás" % layer["name"])
+		previous_max_z = max_z
+
+	# Com o cenário rolado, as cópias continuam respeitando a ordem das camadas.
+	background.scroll_speed = 600.0
+	background._process(2.5)
+	previous_max_z = -100000
+	var order_ok := true
+	for layer in background._layers:
+		var sprites: Array = layer["sprites"]
+		var min_z := 100000
+		var max_z := -100000
+		for sprite in sprites:
+			min_z = mini(min_z, sprite.z_index)
+			max_z = maxi(max_z, sprite.z_index)
+		if min_z <= previous_max_z:
+			order_ok = false
+		previous_max_z = max_z
+	_check(order_ok, "ordem das camadas permanece após rolar o cenário")
+
+	background.queue_free()
 	await get_tree().process_frame
 
 

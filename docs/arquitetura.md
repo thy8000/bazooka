@@ -62,7 +62,7 @@ As hitboxes são propositalmente um pouco menores que os sprites para dar sensa�
 - `StandingShape` (`46 × 86`) e `SlidingShape` (`96 × 38`) são alternadas conforme o estado.
 - Pulo com gravidade `2600 px/s²` e impulso `-1080 px/s` → altura máxima medida nos testes de aproximadamente `215 px`, suficiente para passar pelos tanques (maior hitbox: `128 px`).
 - A animação de pulo tem 4 quadros (saída do chão, subindo, altura máxima, caindo) escolhidos pela velocidade vertical.
-- Swipe para baixo no ar adiciona impulso de queda.
+- Swipe para baixo no ar adiciona impulso de queda e agenda um escorregão automático para o pouso.
 - `freeze()` desliga controles e pausa a animação no Game Over.
 
 ### Entrada (swipe e teclado)
@@ -82,6 +82,7 @@ O tratamento fica em `game.gd`, fora do jogador, para manter o personagem indepe
 - `CanvasLayer` em `layer = -10` para céu, montanhas, meio-fundo, plantas e chão (atrás do jogador/obstáculos).
 - `CanvasLayer` em `layer = 5` para a vegetação em primeiro plano (à frente do gameplay e atrás da UI, que usa `layer = 10`).
 - Cada camada é um `Sprite2D` repetido horizontalmente. A arte original tem `2044 px` de largura e é tileável de ponta a ponta (verificado pixel a pixel); o script posiciona cópias suficientes para cobrir a largura do viewport.
+- Cada camada recebe uma faixa própria de `z_index` (`base_z = índice * 10`, mais o índice da cópia). Sem isso, as cópias extras de camadas de trás poderiam ser desenhadas por cima das camadas da frente quando entrassem na tela.
 - A rolagem usa `fposmod` para dar a volta sem emenda.
 - Fatores de paralaxe: céu `0.04`, montanhas `0.12`, meio-fundo `0.25`, plantas `0.42`, chão `1.0` e primeiro plano `1.28`.
 - A velocidade do cenário acompanha a velocidade do spawner, então o chão rola junto com os obstáculos (sem sensação de deslizamento).
@@ -110,6 +111,7 @@ Definidas em `obstacle_spawner.gd`:
 - `SaveData`: novo recorde, empate/valor menor, persistência e recarga.
 - `Player`: pulo, bloqueio de pulo duplo, altura mínima, pouso, escorregão e troca de hitbox, queda acelerada, `freeze()`.
 - `Obstacle`: tipos, visuais, animações, e a geometria que garante que escorregar passa sob o pendurado, ficar em pé colide e o pulo cobre os tanques.
+- `ScrollingBackground`: 6 camadas e ordem de `z_index` preservada mesmo com c�pias extras na tela e ap�s rolagem.
 - `ObstacleSpawner`: velocidade, pontuação, limites, primeiros obstáculos, desbloqueios, pesos e `stop()`.
 - Integração da `game.tscn`: estado inicial, HUD, colisão → Game Over → recorde salvo e persistido.
 

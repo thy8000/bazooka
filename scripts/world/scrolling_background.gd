@@ -73,6 +73,8 @@ func _add_layer(
 	if texture == null:
 		push_warning("Camada '%s' sem textura configurada." % layer_name)
 		return
+	# Cada camada recebe uma faixa própria de z_index para que as cópias
+	# repetidas do tile nunca sejam desenhadas por cima de camadas da frente.
 	var layer := {
 		"name": layer_name,
 		"texture": texture,
@@ -83,6 +85,7 @@ func _add_layer(
 		"tile_width": float(texture.get_width()),
 		"offset": 0.0,
 		"y": 0.0,
+		"base_z": _layers.size() * 10,
 		"sprites": [] as Array[Sprite2D],
 	}
 	_layers.append(layer)
@@ -96,7 +99,7 @@ func _ensure_sprites(layer: Dictionary, view_width: float) -> void:
 		var sprite := Sprite2D.new()
 		sprite.texture = layer.texture
 		sprite.centered = false
-		sprite.z_index = sprites.size()
+		sprite.z_index = layer.base_z + sprites.size()
 		canvas.add_child(sprite)
 		sprites.append(sprite)
 

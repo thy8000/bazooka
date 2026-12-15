@@ -29,6 +29,7 @@ var is_grounded: bool = true
 var is_sliding: bool = false
 var controls_enabled: bool = true
 var _slide_time_left: float = 0.0
+var _pending_slide: bool = false
 
 
 func _ready() -> void:
@@ -39,6 +40,7 @@ func reset_state() -> void:
 	controls_enabled = true
 	is_grounded = true
 	is_sliding = false
+	_pending_slide = false
 	velocity = Vector2.ZERO
 	_slide_time_left = 0.0
 	_apply_standing_shape()
@@ -57,6 +59,7 @@ func jump() -> bool:
 		return false
 	if is_sliding:
 		_finish_slide()
+	_pending_slide = false
 	velocity.y = JUMP_VELOCITY
 	is_grounded = false
 	_play_jump_frame(0)
@@ -64,27 +67,26 @@ func jump() -> bool:
 	return true
 
 
-## Inicia um escorregão no chão ou acelera a queda quando está no ar.
+## Inicia um escorregão no chão ou, no ar, acelera a queda e agenda um
+## escorregão para o momento do pouso.
 func slide() -> bool:
 	if not controls_enabled:
 		return false
 	if not is_grounded:
 		velocity.y = maxf(velocity.y + FAST_FALL_ADD, FAST_FALL_MIN)
+		_pending_slide = true
 		return true
 	if is_sliding:
 		_slide_time_left = SLIDE_DURATION
 		return true
-	is_sliding = true
-	_slide_time_left = SLIDE_DURATION
-	_apply_sliding_shape()
-	sprite.play(&"slide")
-	slide_started.emit()
+	_begin_slide()
 	return true
 
 
 ## Congela o personagem ao fim da partida.
 func freeze() -> void:
 	controls_enabled = false
+	_pending_slide = false
 	velocity = Vector2.ZERO
 	sprite.pause()
 
@@ -101,7 +103,10 @@ func _physics_process(delta: float) -> void:
 			position.y = ground_y
 			velocity.y = 0.0
 			is_grounded = true
-			if is_sliding:
+			if _pending_slide:
+				_pending_slide = false
+				_begin_slide()
+			elif is_sliding:
 				sprite.play(&"slide")
 			else:
 				_play_run()
@@ -110,6 +115,14 @@ func _physics_process(delta: float) -> void:
 		_slide_time_left -= delta
 		if _slide_time_left <= 0.0:
 			_finish_slide()
+
+
+func _begin_slide() -> void:
+	is_sliding = true
+	_slide_time_left = SLIDE_DURATION
+	_apply_sliding_shape()
+	sprite.play(&"slide")
+	slide_started.emit()
 
 
 func _play_run() -> void:
