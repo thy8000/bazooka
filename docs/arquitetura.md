@@ -135,7 +135,7 @@ Além da velocidade, a partir de `90 s` (`OVERTIME_START`):
 - **SFX:** pool fixo de 8 `AudioStreamPlayer` em round-robin (`play_sfx(nome, variação_de_pitch)`), sem alocar nós por som. Sons ausentes são ignorados sem erro.
 - **Música:** um `AudioStreamPlayer` dedicado com fade-in, loop contínuo (`AudioStreamWAV.LOOP_FORWARD`) e troca de faixa entre menu e corrida. `stop_music()` faz fade-out no Game Over; `play_music()` repetindo a faixa atual não reinicia.
 - **Botões:** `bind_button()` associa o som de clique a qualquer `BaseButton`.
-- **Volumes:** `SFX_VOLUME_DB`/`MUSIC_VOLUME_DB` são os padrões; `SFX_VOLUME_OVERRIDES`/`MUSIC_VOLUME_OVERRIDES` ajustam casos pontuais (pulo, dash e clique em `-25 dB` para não estourar; música do menu em `-7 dB` para ficar audível como a da corrida). `get_sfx_volume_db()`/`get_music_volume_db()` expõem esses valores.
+- **Volumes:** `SFX_VOLUME_DB`/`MUSIC_VOLUME_DB` são os padrões; `SFX_VOLUME_OVERRIDES`/`MUSIC_VOLUME_OVERRIDES` ajustam casos pontuais (pulo em `-15 dB`, clique em `-25 dB` e dash em `-35 dB` para não estourar; música do menu em `-7 dB` para ficar audível como a da corrida). `get_sfx_volume_db()`/`get_music_volume_db()` expõem esses valores.
 - **Headless:** em testes/CI (`DisplayServer.get_name() == "headless"`) os streams são carregados e validados, mas a saída física não é iniciada (o driver Dummy segura playbacks em loop até o encerramento). O `_exit_tree` libera players e streams.
 - **Origem dos sons:** `tools/generate_audio.gd` sintetiza todos os arquivos de forma procedural e reproduzível; podem ser substituídos por sons licenciados mantendo os nomes.
 
