@@ -1,0 +1,46 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/sprites/obstacles/hanging/hanging_01.png" id="1_kcxvk"]
+[ext_resource type="Texture2D" path="res://assets/sprites/obstacles/hanging/hanging_02.png" id="2_un8aj"]
+[ext_resource type="Texture2D" path="res://assets/sprites/obstacles/hanging/hanging_03.png" id="3_3i6fn"]
+[ext_resource type="Texture2D" path="res://assets/sprites/obstacles/hanging/hanging_04.png" id="4_bw0jp"]
+[ext_resource type="Texture2D" path="res://assets/sprites/obstacles/hanging/hanging_05.png" id="5_8hr5b"]
+[ext_resource type="Texture2D" path="res://assets/sprites/obstacles/hanging/hanging_06.png" id="6_omwmo"]
+[ext_resource type="Texture2D" path="res://assets/sprites/obstacles/hanging/hanging_07.png" id="7_5fg8u"]
+[ext_resource type="Texture2D" path="res://assets/sprites/obstacles/hanging/hanging_08.png" id="8_fectj"]
+[ext_resource type="Texture2D" path="res://assets/sprites/obstacles/hanging/hanging_09.png" id="9_nu6qb"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_kcxvk")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_un8aj")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_3i6fn")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_bw0jp")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_8hr5b")
+}, {
+"duration": 1.0,
+"texture": ExtResource("6_omwmo")
+}, {
+"duration": 1.0,
+"texture": ExtResource("7_5fg8u")
+}, {
+"duration": 1.0,
+"texture": ExtResource("8_fectj")
+}, {
+"duration": 1.0,
+"texture": ExtResource("9_nu6qb")
+}],
+"loop": 1,
+"name": &"hang",
+"speed": 8.0
+}]

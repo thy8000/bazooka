@@ -1,0 +1,26 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/sprites/obstacles/tank_wave/tank_wave_01.png" id="1_awnrd"]
+[ext_resource type="Texture2D" path="res://assets/sprites/obstacles/tank_wave/tank_wave_02.png" id="2_hmm50"]
+[ext_resource type="Texture2D" path="res://assets/sprites/obstacles/tank_wave/tank_wave_03.png" id="3_5f3rh"]
+[ext_resource type="Texture2D" path="res://assets/sprites/obstacles/tank_wave/tank_wave_04.png" id="4_oioxs"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_awnrd")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_hmm50")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_5f3rh")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_oioxs")
+}],
+"loop": 1,
+"name": &"wave",
+"speed": 8.0
+}]
