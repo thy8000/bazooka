@@ -12,7 +12,7 @@ const SPEED_RAMP_DURATION := 78.0
 ## Velocidade ao fim da primeira rampa; não é um teto: a velocidade continua
 ## subindo pelo resto da partida.
 const MAX_SPEED := 1200.0
-## Aceleração entre o fim da primeira rampa e os 3 minutos.
+## Aceleração entre o fim da primeira rampa e 1 min 30 s.
 const MID_SPEED_ACCELERATION := 3.0
 const POINTS_PER_PIXEL := 1.0 / 20.0
 const RAMP_DURATION := 85.0
@@ -22,12 +22,12 @@ const GAP_MIN_END := 0.9
 const GAP_MAX_START := 2.4
 const GAP_MAX_END := 1.15
 
-## Prorrogação: a partir de 3 minutos a aceleração aumenta e a velocidade
+## Prorrogação: a partir de 1 min 30 s a aceleração aumenta e a velocidade
 ## cresce indefinidamente (sem teto). Os intervalos entre obstáculos ficam bem
 ## mais curtos, podem surgir obstáculos extras junto de cada onda e sequências
 ## alternando obstáculo de baixo (pulo) e de cima (escorregão) passam a exigir
 ## cancelar o pulo com o dash (swipe para baixo no ar).
-const OVERTIME_START := 180.0
+const OVERTIME_START := 90.0
 const OVERTIME_SPEED_ACCELERATION := 4.0
 const OVERTIME_GAP_RAMP := 180.0
 const OVERTIME_GAP_MIN := 0.58
@@ -146,7 +146,7 @@ func _physics_process(delta: float) -> void:
 
 ## Velocidade da corrida ao longo do tempo. A velocidade nunca para de subir:
 ## acelera a 10 px/s² até 1200 px/s (78 s), continua a 3 px/s² até os 3 minutos
-## e, a partir daí, acelera a 4 px/s² indefinidamente, sem teto.
+## e, a partir de 1 min 30 s, acelera a 4 px/s² indefinidamente, sem teto.
 func _speed_at(time: float) -> float:
 	if time <= SPEED_RAMP_DURATION:
 		return BASE_SPEED + time * SPEED_ACCELERATION
@@ -157,7 +157,7 @@ func _speed_at(time: float) -> float:
 
 
 ## Chance (0 a 1) de surgir um obstáculo extra ao lado do principal.
-## Começa em zero e cresce gradualmente depois dos 3 minutos.
+## Começa em zero e cresce gradualmente depois de 1 min 30 s.
 func get_companion_chance() -> float:
 	if elapsed < OVERTIME_START:
 		return 0.0
@@ -167,7 +167,7 @@ func get_companion_chance() -> float:
 
 ## Chance (0 a 1) de surgir uma sequência com um obstáculo do lado oposto
 ## (baixo → cima ou cima → baixo) logo depois do principal. Começa em zero e
-## cresce gradualmente depois dos 3 minutos.
+## cresce gradualmente depois de 1 min 30 s.
 func get_sequence_chance() -> float:
 	if elapsed < OVERTIME_START:
 		return 0.0

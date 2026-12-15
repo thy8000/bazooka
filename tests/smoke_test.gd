@@ -296,11 +296,11 @@ func _test_spawner() -> void:
 		_check(all_types.has(type_id), "tipo %s liberado com pontuação alta" % type_id)
 
 	# Fim da primeira rampa: a velocidade chega a 1200 px/s e continua subindo
-	# devagar até os 3 minutos; os intervalos ficam no patamar da primeira fase.
+	# devagar até 1 min 30 s; os intervalos ficam no patamar da primeira fase.
 	spawner.elapsed = spawner.SPEED_RAMP_DURATION
 	spawner._physics_process(0.0)
 	_check(is_equal_approx(spawner.current_speed, spawner.MAX_SPEED), "primeira rampa termina em %.0f px/s" % spawner.MAX_SPEED)
-	spawner.elapsed = spawner.RAMP_DURATION + 10.0
+	spawner.elapsed = spawner.SPEED_RAMP_DURATION + 6.0
 	spawner._physics_process(0.1)
 	_check(
 		spawner.current_speed > spawner.MAX_SPEED
@@ -310,6 +310,8 @@ func _test_spawner() -> void:
 		),
 		"velocidade continua subindo após a primeira rampa (%.0f px/s aos %.0f s)" % [spawner.current_speed, spawner.elapsed]
 	)
+	spawner.elapsed = spawner.RAMP_DURATION
+	spawner._physics_process(0.0)
 	var late_min := 1000.0
 	var late_max := 0.0
 	var late_sum := 0.0
@@ -324,19 +326,20 @@ func _test_spawner() -> void:
 	_check(late_avg < early_avg * 0.7, "intervalo médio no fim é bem menor que no início (%.2f s vs %.2f s)" % [late_avg, early_avg])
 	_check(spawner.GAP_MIN_END >= 0.85, "intervalo mínimo final ainda permite pulo completo")
 
-	# Prorrogação (depois de 3 minutos): velocidade volta a subir, intervalos
-	# ficam mais curtos e podem surgir obstáculos extras na mesma onda.
+	# Prorrogação (depois de 1 min 30 s): velocidade volta a subir mais rápido,
+	# intervalos ficam mais curtos e podem surgir extras e sequências na onda.
 	var speed_at_overtime: float = spawner.MAX_SPEED + (spawner.OVERTIME_START - spawner.SPEED_RAMP_DURATION) * spawner.MID_SPEED_ACCELERATION
 	spawner.elapsed = spawner.OVERTIME_START - 0.1
 	spawner._physics_process(0.1)
-	_check(is_equal_approx(spawner.current_speed, speed_at_overtime), "velocidade aos 3 minutos é contínua (%.0f px/s)" % speed_at_overtime)
-	_check(is_zero_approx(spawner.get_companion_chance()), "sem obstáculos extras antes de 3 minutos")
+	_check(is_equal_approx(spawner.current_speed, speed_at_overtime), "velocidade aos 1:30 é contínua (%.0f px/s)" % speed_at_overtime)
+	_check(is_equal_approx(spawner.OVERTIME_START, 90.0), "prorrogação começa em 1 min 30 s")
+	_check(is_zero_approx(spawner.get_companion_chance()), "sem obstáculos extras antes de 1:30")
 
-	spawner.elapsed = 240.0
+	spawner.elapsed = spawner.OVERTIME_START + 60.0
 	spawner._physics_process(0.0)
 	_check(
 		is_equal_approx(spawner.current_speed, speed_at_overtime + 60.0 * spawner.OVERTIME_SPEED_ACCELERATION),
-		"aceleração da prorrogação aplicada corretamente (%.0f px/s aos 4 min)" % spawner.current_speed
+		"aceleração da prorrogação aplicada corretamente (%.0f px/s 1 min após 1:30)" % spawner.current_speed
 	)
 
 	spawner.elapsed = 300.0
@@ -392,7 +395,7 @@ func _test_spawner() -> void:
 	)
 
 	spawner.elapsed = 60.0
-	_check(is_zero_approx(spawner.get_sequence_chance()), "sem sequências de reação antes de 3 minutos")
+	_check(is_zero_approx(spawner.get_sequence_chance()), "sem sequências de reação antes de 1:30")
 	spawner.elapsed = spawner.OVERTIME_START + spawner.OVERTIME_SEQUENCE_RAMP
 	_check(
 		is_equal_approx(spawner.get_sequence_chance(), spawner.OVERTIME_SEQUENCE_MAX_CHANCE),
@@ -417,7 +420,7 @@ func _test_spawner() -> void:
 	early_spawner.current_speed = early_spawner._speed_at(early_spawner.elapsed)
 	for i in 40:
 		early_spawner._spawn_obstacle()
-	_check(early_root.get_child_count() == 40, "antes de 3 minutos cada onda gera um único obstáculo")
+	_check(early_root.get_child_count() == 40, "antes de 1:30 cada onda gera um único obstáculo")
 	early_spawner.queue_free()
 	early_root.queue_free()
 
@@ -493,7 +496,7 @@ func _test_spawner() -> void:
 	overtime_root.queue_free()
 
 	# Cadência real de geração: em 30 s de prorrogação cheia saem bem mais
-	# obstáculos do que no patamar anterior aos 3 minutos.
+	# obstáculos do que no patamar anterior aos 1 min 30 s.
 	var pre_root := Node2D.new()
 	add_child(pre_root)
 	var pre_spawner: ObstacleSpawner = preload("res://scripts/game/obstacle_spawner.gd").new()
@@ -502,7 +505,7 @@ func _test_spawner() -> void:
 	pre_spawner.set_physics_process(false)
 	pre_spawner.start(pre_root, 602.0, 1280.0)
 	pre_spawner._rng.seed = 777
-	pre_spawner.elapsed = 120.0
+	pre_spawner.elapsed = 40.0
 	pre_spawner.distance = 999999.0
 	for i in 300:
 		pre_spawner._physics_process(0.1)
@@ -521,7 +524,7 @@ func _test_spawner() -> void:
 	for i in 300:
 		late_spawner._physics_process(0.1)
 	var late_count := late_root.get_child_count()
-	_check(pre_count > 0 and late_count >= pre_count * 2, "prorrogação gera bem mais obstáculos em 30 s (%d contra %d antes dos 3 min)" % [late_count, pre_count])
+	_check(pre_count > 0 and late_count >= pre_count * 2, "prorrogação gera bem mais obstáculos em 30 s (%d contra %d antes de 1:30)" % [late_count, pre_count])
 	pre_spawner.queue_free()
 	pre_root.queue_free()
 	late_spawner.queue_free()

@@ -92,7 +92,7 @@ O tratamento fica em `game.gd`, fora do jogador, para manter o personagem indepe
 
 Definidas em `obstacle_spawner.gd`:
 
-- Velocidade: `420 px/s` inicial, aceleração de `10 px/s²` até `1200 px/s` aos `78 s`. Depois disso a velocidade **nunca para de subir**: continua a `3 px/s²` até os 3 minutos e a `4 px/s²` indefinidamente, sem teto (detalhes na prorrogação abaixo).
+- Velocidade: `420 px/s` inicial, aceleração de `10 px/s²` até `1200 px/s` aos `78 s`. Depois disso a velocidade **nunca para de subir**: continua a `3 px/s²` até 1 min 30 s e a `4 px/s²` indefinidamente, sem teto (detalhes na prorrogação abaixo).
 - Pontuação: `1 ponto` a cada `20 px` percorridos.
 - Intervalo entre obstáculos: começa entre `1,55–2,4 s` e cai gradualmente ao longo de `85 s` até `0,9–1,15 s`. O mínimo de `0,9 s` mantém tempo para um pulo completo, mas a velocidade maior reduz bastante a janela de reação no fim da partida.
 - Os dois primeiros obstáculos são sempre `rock_a` e `rock_b`, para apresentar o pulo.
@@ -100,21 +100,21 @@ Definidas em `obstacle_spawner.gd`:
 - Pesos: rochas `3.0` cada, atirador `2.2`, pendurado `2.4`, tanque `1.5`, tanque com soldado `1.1`.
 - No Game Over, o spawner para e imobiliza os obstáculos existentes; o jogador é congelado; a pontuação é enviada ao `SaveData`.
 
-#### Prorrogação (após 3 minutos) e velocidade infinita
+#### Prorrogação (após 1 min 30 s) e velocidade infinita
 
 A velocidade cresce durante toda a partida, sem teto:
 
 - **0–78 s:** `420 → 1200 px/s` a `10 px/s²`.
-- **78 s–3 min:** continua subindo a `3 px/s²` (`MID_SPEED_ACCELERATION`), chegando a `1506 px/s` aos 3 minutos.
-- **Após 3 min:** acelera a `4 px/s²` (`OVERTIME_SPEED_ACCELERATION`) para sempre, sem velocidade máxima. Exemplos: `1746 px/s` aos 4 min, `1986 px/s` aos 5 min, `3186 px/s` aos 10 min e `15186 px/s` após 1 hora.
+- **78 s–1 min 30 s:** continua subindo a `3 px/s²` (`MID_SPEED_ACCELERATION`), chegando a `1236 px/s` em `90 s`.
+- **Após 1 min 30 s:** acelera a `4 px/s²` (`OVERTIME_SPEED_ACCELERATION`) para sempre, sem velocidade máxima. Exemplos: `1596 px/s` aos 3 min, `2076 px/s` aos 5 min, `3276 px/s` aos 10 min e `15276 px/s` após 1 hora.
 
-Além da velocidade, a partir de `180 s` (`OVERTIME_START`):
+Além da velocidade, a partir de `90 s` (`OVERTIME_START`):
 
-- **Intervalos:** continuam encurtando ao longo de `180 s` até `0,58–0,78 s` (piso atingido por volta de `6 min`). Como um pulo completo dura cerca de `0,83 s`, intervalos abaixo disso exigem cancelar o pulo com o dash (swipe para baixo no ar) para pousar e já escorregar/pular de novo a tempo; o mínimo de `0,58 s` foi validado para continuar sendo possível com essa mecânica.
-- **Obstáculos extras no chão:** a chance de surgir uma rocha ou o soldado atirador ao lado do principal cresce de `0%` até `55%` ao longo de `300 s` (saturada por volta de `8 min`), posicionado de `48` a `72 px` atrás. Extras no chão só acompanham ondas de obstáculos do chão, mantendo as ondas de cima (pendurado) limpas.
+- **Intervalos:** continuam encurtando ao longo de `180 s` até `0,58–0,78 s` (piso atingido por volta de `4 min 30 s`). Como um pulo completo dura cerca de `0,83 s`, intervalos abaixo disso exigem cancelar o pulo com o dash (swipe para baixo no ar) para pousar e já escorregar/pular de novo a tempo; o mínimo de `0,58 s` foi validado para continuar sendo possível com essa mecânica.
+- **Obstáculos extras no chão:** a chance de surgir uma rocha ou o soldado atirador ao lado do principal cresce de `0%` até `55%` ao longo de `300 s` (saturada por volta de `6 min 30 s`), posicionado de `48` a `72 px` atrás. Extras no chão só acompanham ondas de obstáculos do chão, mantendo as ondas de cima (pendurado) limpas.
 - **Sequências de reação (cima ↔ baixo):** a chance de uma onda ter um segundo obstáculo do lado oposto cresce de `0%` até `65%` ao longo de `300 s`. Se o principal é do chão (pulo), surge um soldado pendurado `0,60–0,68 s` depois; se o principal é pendurado (escorregão), surge uma rocha, atirador ou tanque no chão no mesmo intervalo. Isso obriga o jogador a ler rápido se o obstáculo é de cima ou de baixo e a alternar pulo ↔ dash-cancelado/escorregão.
 - O intervalo até a próxima onda é contado a partir do último obstáculo da sequência, então as sequências não se sobrepõem à onda seguinte.
-- Depois de ~8 min, intervalos, extras e sequências ficam no nível máximo, mas a velocidade continua aumentando indefinidamente — a corrida só termina quando o jogador colide.
+- Depois de ~6 min 30 s, intervalos, extras e sequências ficam no nível máximo, mas a velocidade continua aumentando indefinidamente — a corrida só termina quando o jogador colide.
 
 ### Persistência
 
@@ -122,13 +122,13 @@ Além da velocidade, a partir de `180 s` (`OVERTIME_START`):
 
 ### Testes
 
-`tests/smoke_test.gd` é uma cena headless que valida 141 verificações:
+`tests/smoke_test.gd` é uma cena headless que valida 142 verificações:
 
 - `SaveData`: novo recorde, empate/valor menor, persistência e recarga.
 - `Player`: pulo, bloqueio de pulo duplo, altura mínima, pouso, escorregão e troca de hitbox, queda acelerada, `freeze()`.
 - `Obstacle`: tipos, visuais, animações, e a geometria que garante que escorregar passa sob o pendurado, ficar em pé colide e o pulo cobre os tanques.
 - `ScrollingBackground`: 6 camadas, primeiro plano mais rápido que o gameplay e ordem de `z_index` preservada mesmo com cópias extras na tela e após rolagem.
-- `ObstacleSpawner`: velocidade, pontuação, limites, primeiros obstáculos, desbloqueios, pesos, aumento contínuo da velocidade sem teto (inclusive após horas de jogo), intervalos da dificuldade máxima, prorrogação após 3 minutos (aceleração maior, intervalos mais curtos, extras no chão, sequências cima ↔ baixo e cadência de geração), e `stop()`.
+- `ObstacleSpawner`: velocidade, pontuação, limites, primeiros obstáculos, desbloqueios, pesos, aumento contínuo da velocidade sem teto (inclusive após horas de jogo), intervalos da dificuldade máxima, prorrogação após 1 min 30 s (aceleração maior, intervalos mais curtos, extras no chão, sequências cima ↔ baixo e cadência de geração), e `stop()`.
 - Integração da `game.tscn`: estado inicial, HUD, colisão → Game Over → recorde salvo e persistido.
 
 ## Decisões que facilitam as próximas etapas
