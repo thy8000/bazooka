@@ -39,7 +39,7 @@ const MUSIC_VOLUME_DB := -12.0
 const SFX_VOLUME_OVERRIDES := {
 	&"jump": -15.0,
 	&"dash": -35.0,
-	&"click": -25.0,
+	&"click": -15.0,
 }
 const MUSIC_VOLUME_OVERRIDES := {
 	&"menu": -7.0,
