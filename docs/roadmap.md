@@ -1,0 +1,66 @@
+# Roadmap por etapas
+
+O desenvolvimento foi dividido em etapas pequenas, priorizando um núcleo jogável antes de qualquer funcionalidade extra.
+
+## Etapa 0 — Ambiente e estrutura (concluída)
+
+- [x] Git local configurado com identidade `thy8000 <thunaymoreiradesoares@gmail.com>`.
+- [x] Godot 4.8 instalado via `winget` (`GodotEngine.GodotEngine`).
+- [x] Estrutura de diretórios separando assets, animações, áudio, cenas, scripts, prefabs e documentação.
+- [x] `project.godot` configurado para landscape, 16:9, `canvas_items` + `expand` e `gl_compatibility`.
+- [x] Documentação inicial (`proposta`, `arquitetura`, `assets`, `roadmap`).
+
+## Etapa 1 — Análise dos assets e extração (concluída)
+
+- [x] Inspeção das folhas originais de 2019.
+- [x] Script reproduzível de extração (`tools/extract_assets.gd`).
+- [x] Normalização dos quadros do jogador em canvas uniforme.
+- [x] Recorte das 6 camadas do cenário e verificação de tileabilidade.
+- [x] Geração dos recursos `SpriteFrames` (`tools/build_animations.gd`).
+- [x] Preservação das folhas originais em `art_source/`.
+
+## Etapa 2 — Protótipo jogável / MVP (concluída)
+
+- [x] Menu principal com cenário animado e recorde.
+- [x] Personagem correndo, pulando e escorregando com animações originais.
+- [x] Controles por swipe (toque) + teclado/mouse para desenvolvimento.
+- [x] Cenário com rolagem contínua em 6 camadas de paralaxe.
+- [x] Geração procedural de 6 variações de obstáculos com dificuldade crescente.
+- [x] Sistema de colisão justo (hitboxes ajustadas).
+- [x] Pontuação por distância e recorde salvo localmente.
+- [x] Tela de Game Over com reinício e retorno ao menu.
+- [x] Testes de fumaça headless (91 verificações).
+- [x] Validação visual em 1280×720 (menu, gameplay, pulo, escorregão, Game Over e todos os obstáculos).
+
+## Etapa 3 — Polimento de gameplay e apresentação (próxima)
+
+- [ ] Playtest em dispositivo Android real e ajuste fino de velocidade, gravidade, intervalos e hitboxes.
+- [ ] Adicionar áudio: efeitos de pulo, escorregão, colisão, pontuação e música de fundo (definir se serão criados ou licenciados).
+- [ ] Feedback visual extra: partículas de poeira, leve tremor de tela na colisão, transições entre cenas.
+- [ ] Ícone em alta resolução e ícone adaptativo Android.
+- [ ] Avaliar fonte personalizada para a interface.
+- [ ] Tela de pausa/instruções iniciais (opcional).
+- [ ] Testar em proporções 20:9, 19.5:9 e 4:3.
+
+## Etapa 4 — Build Android e publicação
+
+- [ ] Instalar Android Studio/Android SDK, JDK e templates de exportação do Godot 4.8.
+- [ ] Criar `export_presets.cfg` para Android (sem credenciais versionadas).
+- [ ] Configurar pacote (`com.thy8000.bazooka` ou domínio definitivo), versão e assinatura.
+- [ ] Adaptar ícone, splash, orientação e safe areas (entalhes/notch).
+- [ ] Gerar AAB assinado e testar em aparelho físico.
+- [ ] Criar política de privacidade e ficha na Google Play Console.
+
+## Etapa 5 — iOS (futura)
+
+- [ ] Validar projeto no exportador iOS (requer macOS + Xcode).
+- [ ] Configurar ícone, launch screen, orientação e assinatura.
+- [ ] TestFlight e submissão à App Store.
+
+## Pós-MVP (fora do escopo inicial)
+
+- [ ] Moedas e coletáveis durante a corrida.
+- [ ] Skins e loja.
+- [ ] Anúncios (integração com plugin Android/iOS).
+- [ ] Rankings online e conquistas.
+- [ ] Novos cenários e obstáculos.

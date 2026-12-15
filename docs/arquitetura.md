@@ -1,0 +1,130 @@
+# Arquitetura e decisões técnicas
+
+Este documento registra como o protótipo está organizado e o porquê das principais escolhas.
+
+## Visão geral do fluxo
+
+```text
+main_menu.tscn
+   │  botão "JOGAR"
+   ▼
+game.tscn ── colisão com obstáculo ──► Game Over (overlay)
+   │                                     │
+   │                                     ├─ "Jogar Novamente" → recarrega game.tscn
+   │                                     └─ "Menu Principal"  → volta para main_menu.tscn
+   ▼
+SaveData (autoload) grava o recorde em user://save.cfg
+```
+
+Não há `Camera2D`: o jogador fica em uma posição X fixa e o mundo se move até ele. Isso simplifica o controle, o cenário rolante e o posicionamento dos obstáculos.
+
+## Configuração do projeto (`project.godot`)
+
+| Configuração | Valor | Motivo |
+|--------------|-------|--------|
+| Resolução base | `1280 × 720` | Proporção 16:9 de referência. |
+| Stretch | `canvas_items` + `expand` | A interface escala mantendo nitidez e o viewport ganha área extra em telas mais largas/altas, sem tarjas pretas. |
+| Orientação | Landscape (`0`) | Jogo horizontal no Android/iOS. |
+| Renderizador | `gl_compatibility` | Maior compatibilidade com GPUs móveis antigas e intermedirárias. |
+| `emulate_mouse_from_touch` | `false` | Evita disparar o mesmo gesto duas vezes (toque + mouse emulado). |
+| Autoload | `SaveData` | Único ponto de acesso ao recorde persistido. |
+
+Toda a lógica de layout usa o tamanho real do viewport (`get_visible_rect().size`) em vez de constantes fixas: a linha do chão fica sempre a `118 px` da borda inferior (`GameConfig.GROUND_BOTTOM_MARGIN`) e o jogador fica entre `150` e `260 px` da esquerda.
+
+## Cenas e scripts
+
+| Arquivo | Responsabilidade |
+|---------|------------------|
+| `scenes/main_menu.tscn` + `scripts/ui/main_menu.gd` | Menu com cenário em paralaxe, personagem correndo, recorde e botão de início. |
+| `scenes/game.tscn` + `scripts/game/game.gd` | Orquestra a partida: layout responsivo, teclado/swipe, pontuação, Game Over e transições de cena. |
+| `scenes/prefabs/player.tscn` + `scripts/player/player.gd` | `CharacterBody2D` com máquina de estados simples (correndo, no ar, escorregando). |
+| `scenes/prefabs/obstacle.tscn` + `scripts/game/obstacle.gd` | Um único prefab `Area2D` configurado por `setup()` para todos os tipos de obstáculo. |
+| `scripts/game/obstacle_spawner.gd` | Velocidade progressiva, pontuação por distância, desbloqueio e pesos dos obstáculos, intervalos aleatórios. |
+| `scenes/prefabs/scrolling_background.tscn` + `scripts/world/scrolling_background.gd` | Cria e rola as camadas do cenário em dois `CanvasLayer`s (trás e frente do gameplay). |
+| `scenes/ui/hud.tscn` + `scripts/ui/hud.gd` | Pontuação e recorde durante a partida. |
+| `scenes/ui/game_over.tscn` + `scripts/ui/game_over.gd` | Painel de fim de jogo com pontuação, recorde, "Novo recorde!" e botões. |
+| `scripts/autoload/save_data.gd` | Carrega/salva o recorde com `ConfigFile` em `user://save.cfg`. |
+| `scripts/core/game_config.gd` | Constantes de layout e paleta de cores compartilhadas. |
+
+### Por que um único prefab de obstáculo?
+
+Os obstáculos compartilham o mesmo comportamento (mover para a esquerda, detectar o jogador e avisar a cena de jogo). Em vez de criar várias cenas quase idênticas, `Obstacle.setup(type_id, ...)` seleciona:
+
+- **Rochas e atirador:** `Sprite2D` estático apoiado no chão, com hitbox retangular própria.
+- **Soldado pendurado:** `AnimatedSprite2D` (9 quadros) com a corda estendida até acima da tela; a hitbox cobre apenas o soldado, deixando um vão de `76 px` — em pé o jogador colide, escorregando passa.
+- **Tanques (`tank_drive` e `tank_wave`):** `AnimatedSprite2D` reduzido para `0.72`, apoiado no chão, com hitbox folgada em relação à arte.
+
+As hitboxes são propositalmente um pouco menores que os sprites para dar sensação de justiça ao jogador.
+
+### Jogador
+
+- Origem do nó nos pés; o canvas das animações tem tamanho uniforme (`190 × 150`) e alinhamento inferior, então os quadros não "tremem" ao trocar de animação.
+- `StandingShape` (`46 × 86`) e `SlidingShape` (`96 × 38`) são alternadas conforme o estado.
+- Pulo com gravidade `2600 px/s²` e impulso `-1080 px/s` → altura máxima medida nos testes de aproximadamente `215 px`, suficiente para passar pelos tanques (maior hitbox: `128 px`).
+- A animação de pulo tem 4 quadros (saída do chão, subindo, altura máxima, caindo) escolhidos pela velocidade vertical.
+- Swipe para baixo no ar adiciona impulso de queda.
+- `freeze()` desliga controles e pausa a animação no Game Over.
+
+### Entrada (swipe e teclado)
+
+O tratamento fica em `game.gd`, fora do jogador, para manter o personagem independente da plataforma:
+
+- `InputEventScreenTouch` / `InputEventScreenDrag` para toque real (mobile).
+- `InputEventMouseButton` / `InputEventMouseMotion` para testar com mouse no desktop.
+- Teclas: `Espaço`/`W`/`↑` pulam; `S`/`↓` escorregam; `R` reinicia e `Esc` volta ao menu no Game Over.
+- Um gesto só dispara ação quando o deslocamento vertical passa de `45 px` lógicos e é maior que o horizontal; cada toque executa no máximo uma ação.
+- Eventos de UI (botões) são consumidos antes de chegar a `_unhandled_input`, então cliques em botões não disparam pulo/escorregão.
+
+### Cenário e paralaxe
+
+`ScrollingBackground` monta as camadas em tempo de execução a partir de texturas exportadas:
+
+- `CanvasLayer` em `layer = -10` para céu, montanhas, meio-fundo, plantas e chão (atrás do jogador/obstáculos).
+- `CanvasLayer` em `layer = 5` para a vegetação em primeiro plano (à frente do gameplay e atrás da UI, que usa `layer = 10`).
+- Cada camada é um `Sprite2D` repetido horizontalmente. A arte original tem `2044 px` de largura e é tileável de ponta a ponta (verificado pixel a pixel); o script posiciona cópias suficientes para cobrir a largura do viewport.
+- A rolagem usa `fposmod` para dar a volta sem emenda.
+- Fatores de paralaxe: céu `0.04`, montanhas `0.12`, meio-fundo `0.25`, plantas `0.42`, chão `1.0` e primeiro plano `1.28`.
+- A velocidade do cenário acompanha a velocidade do spawner, então o chão rola junto com os obstáculos (sem sensação de deslizamento).
+- Em telas mais altas que 16:9 (ex.: tablets 4:3), um `ColorRect` com a cor do topo do céu preenche a área acima da textura.
+
+### Dificuldade e pontuação
+
+Definidas em `obstacle_spawner.gd`:
+
+- Velocidade: `420 px/s` inicial, aceleração de `7 px/s²`, teto de `880 px/s` (cerca de 66 s para atingir o máximo).
+- Pontuação: `1 ponto` a cada `20 px` percorridos.
+- Intervalo entre obstáculos: começa entre `1,55–2,4 s` e cai gradualmente até `0,9–1,45 s` ao longo de `75 s`.
+- Os dois primeiros obstáculos são sempre `rock_a` e `rock_b`, para apresentar o pulo.
+- Desbloqueios por pontuação: atirador (`60`), soldado pendurado (`160`), tanque (`320`), tanque com soldado (`600`).
+- Pesos: rochas `3.0` cada, atirador `2.2`, pendurado `2.4`, tanque `1.5`, tanque com soldado `1.1`.
+- No Game Over, o spawner para e imobiliza os obstáculos existentes; o jogador é congelado; a pontuação é enviada ao `SaveData`.
+
+### Persistência
+
+`SaveData` usa `ConfigFile` em `user://save.cfg`, seção `[progress]`, chave `high_score`. O caminho fica em uma variável (`save_path`) para permitir testes com arquivos temporários sem tocar no save real. Falhas de leitura/escrita não interrompem o jogo (apenas aviso no log).
+
+### Testes
+
+`tests/smoke_test.gd` é uma cena headless que valida 91 verificações:
+
+- `SaveData`: novo recorde, empate/valor menor, persistência e recarga.
+- `Player`: pulo, bloqueio de pulo duplo, altura mínima, pouso, escorregão e troca de hitbox, queda acelerada, `freeze()`.
+- `Obstacle`: tipos, visuais, animações, e a geometria que garante que escorregar passa sob o pendurado, ficar em pé colide e o pulo cobre os tanques.
+- `ObstacleSpawner`: velocidade, pontuação, limites, primeiros obstáculos, desbloqueios, pesos e `stop()`.
+- Integração da `game.tscn`: estado inicial, HUD, colisão → Game Over → recorde salvo e persistido.
+
+## Decisões que facilitam as próximas etapas
+
+- **Android/iOS:** nada usa APIs exclusivas de desktop; entrada é tratada por eventos de toque nativos do Godot. O renderizador `gl_compatibility` e a ausência de shaders pesados favorecem desempenho móvel.
+- **Novos obstáculos:** basta adicionar quadros em `assets/sprites/obstacles/`, registrar uma animação em `tools/build_animations.gd`, um caso em `Obstacle.setup()` e uma entrada no pool do spawner.
+- **Áudio:** `assets/audio/` já está reservado. A forma mais simples será um autoload `AudioManager` com pools de `AudioStreamPlayer`, sem acoplar os scripts de gameplay ao player.
+- **Moedas/skins/loja:** `SaveData` pode ganhar novas seções no mesmo `ConfigFile`; o spawner já centraliza a geração procedural.
+- **Exportação:** ainda não há `export_presets.cfg` nem templates Android/iOS configurados nesta máquina; isso entra na etapa de build.
+
+## Limitações conhecidas do protótipo
+
+- Sem áudio (não havia arquivos de som no pacote original).
+- Ícone original tem apenas `100 × 100 px`; será necessário gerar versões maiores para as lojas.
+- Não há tela de pausa nem tutorial interativo.
+- O recorde é único e local; não há perfis ou sincronização.
+- Em telas muito largas (aspecto maior que ~21:9), o cenário continua cobrindo o viewport, mas o balanceamento não foi ajustado especificamente para esse formato.
