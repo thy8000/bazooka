@@ -163,6 +163,14 @@ func _test_obstacles() -> void:
 			"size": shape.size,
 			"center": obstacle.collision.position,
 		}
+		var rope: CollisionShape2D = obstacle.rope_collision
+		if type_id == "hanging":
+			var rope_shape := rope.shape as RectangleShape2D
+			_check(not rope.disabled and rope_shape != null, "corda do soldado pendurado tem colisão ativa")
+			boxes[type_id]["rope_size"] = rope_shape.size if rope_shape != null else Vector2.ZERO
+			boxes[type_id]["rope_center"] = rope.position
+		else:
+			_check(rope.disabled, "%s não tem colisão de corda ativa" % type_id)
 		if type_id == "hanging" or type_id.begins_with("tank_"):
 			_check(obstacle.animated_sprite.visible and obstacle.animated_sprite.is_playing(), "%s usa animação" % type_id)
 		obstacle.free()
@@ -178,10 +186,41 @@ func _test_obstacles() -> void:
 	_check(hanging_bottom > standing_top, "soldado pendurado atinge o jogador em pé")
 	_check(hanging_top > -300.0, "soldado pendurado está na altura esperada")
 
+	# A corda do soldado pendurado também é sólida: vem de cima da tela,
+	# conecta com o soldado, não atrapalha o escorregão e impede pular por cima.
+	var hanging_rope_size: Vector2 = hanging["rope_size"]
+	var hanging_rope_center: Vector2 = hanging["rope_center"]
+	var rope_top: float = hanging_rope_center.y - hanging_rope_size.y / 2.0
+	var rope_bottom: float = hanging_rope_center.y + hanging_rope_size.y / 2.0
+	_check(rope_top < -602.0, "corda do soldado pendurado vem de cima da tela")
+	_check(rope_bottom > hanging_top and rope_top < hanging_bottom, "corda e soldado formam uma barreira contínua")
+	_check(rope_bottom < sliding_top, "corda não atinge o jogador escorregando")
+	_check(rope_bottom > -_measured_jump_apex, "corda impede pular por cima do soldado pendurado")
+	_check(hanging_rope_size.x >= 30.0, "hitbox da corda cobre a oscilação da animação")
+
 	for tank_type in ["tank_drive", "tank_wave"]:
 		var tank: Dictionary = boxes[tank_type]
 		var tank_top: float = tank.center.y - tank.size.y / 2.0
 		_check(_measured_jump_apex > absf(tank_top) + 20.0, "pulo passa por cima de %s (topo %.0f px)" % [tank_type, absf(tank_top)])
+
+	# Teste funcional: encostar apenas na corda (acima do soldado) derruba.
+	var rope_player: Player = preload("res://scenes/prefabs/player.tscn").instantiate()
+	world.add_child(rope_player)
+	rope_player.position = Vector2(205.0, 602.0)
+	rope_player.set_ground_y(602.0)
+	await get_tree().physics_frame
+	rope_player.freeze()
+	rope_player.position = Vector2(205.0, 602.0 - 200.0)
+	var rope_obstacle: Obstacle = obstacle_scene.instantiate()
+	world.add_child(rope_obstacle)
+	var rope_hits := [0]
+	rope_obstacle.player_hit.connect(func() -> void: rope_hits[0] += 1)
+	rope_obstacle.setup("hanging", 602.0, 205.0, 0.0)
+	for i in 4:
+		await get_tree().physics_frame
+	_check(rope_hits[0] == 1, "colisão apenas com a corda derruba o jogador")
+	rope_obstacle.queue_free()
+	rope_player.queue_free()
 
 	world.queue_free()
 	await get_tree().process_frame

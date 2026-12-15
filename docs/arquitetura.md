@@ -51,7 +51,7 @@ Toda a lógica de layout usa o tamanho real do viewport (`get_visible_rect().siz
 Os obstáculos compartilham o mesmo comportamento (mover para a esquerda, detectar o jogador e avisar a cena de jogo). Em vez de criar várias cenas quase idênticas, `Obstacle.setup(type_id, ...)` seleciona:
 
 - **Rochas e atirador:** `Sprite2D` estático apoiado no chão, com hitbox retangular própria.
-- **Soldado pendurado:** `AnimatedSprite2D` (9 quadros) com a corda estendida até acima da tela; a hitbox cobre apenas o soldado, deixando um vão de `76 px` — em pé o jogador colide, escorregando passa.
+- **Soldado pendurado:** `AnimatedSprite2D` (9 quadros) com a corda estendida até acima da tela e **duas hitboxes**: a do soldado (`44 × 50`) e a da corda (`36 px` de largura, cobrindo a oscilação da animação, do topo do canvas até dentro da hitbox do soldado). Encostar na corda também derruba o jogador, então não é possível pular por cima: em pé o jogador colide, escorregando passa sob o soldado e sob a corda (`76 px` de vão).
 - **Tanques (`tank_drive` e `tank_wave`):** `AnimatedSprite2D` reduzido para `0.72`, apoiado no chão, com hitbox folgada em relação à arte.
 
 As hitboxes são propositalmente um pouco menores que os sprites para dar sensação de justiça ao jogador.
@@ -122,11 +122,11 @@ Além da velocidade, a partir de `90 s` (`OVERTIME_START`):
 
 ### Testes
 
-`tests/smoke_test.gd` é uma cena headless que valida 143 verificações:
+`tests/smoke_test.gd` é uma cena headless que valida 155 verificações:
 
 - `SaveData`: novo recorde, empate/valor menor, persistência e recarga.
 - `Player`: pulo, bloqueio de pulo duplo, altura mínima, pouso, escorregão e troca de hitbox, queda acelerada, `freeze()`.
-- `Obstacle`: tipos, visuais, animações, e a geometria que garante que escorregar passa sob o pendurado, ficar em pé colide e o pulo cobre os tanques.
+- `Obstacle`: tipos, visuais, animações, geometria que garante que escorregar passa sob o pendurado, ficar em pé colide, o pulo cobre os tanques e a hitbox da corda derruba o jogador (teste funcional de colisão só com a corda).
 - `ScrollingBackground`: 6 camadas, primeiro plano mais rápido que o gameplay e ordem de `z_index` preservada mesmo com cópias extras na tela e após rolagem.
 - `ObstacleSpawner`: velocidade, pontuação, limites, primeiros obstáculos, desbloqueios, pesos, aumento contínuo da velocidade sem teto (inclusive após horas de jogo), intervalos da dificuldade máxima, prorrogação após 1 min 30 s (aceleração maior, intervalos mais curtos, duplos no chão espaçados para exigir dash-cancel + novo pulo, sequências cima ↔ baixo e cadência de geração), e `stop()`.
 - Integração da `game.tscn`: estado inicial, HUD, colisão → Game Over → recorde salvo e persistido.

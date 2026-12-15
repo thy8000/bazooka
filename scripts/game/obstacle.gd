@@ -20,6 +20,12 @@ const FRAMES_TANK_WAVE := preload("res://assets/animations/tank_wave_frames.tres
 const TANK_SCALE := 0.72
 const HANGING_GAP := 76.0
 const HANGING_CANVAS_SIZE := Vector2(64.0, 1000.0)
+# A corda balança durante a animação (aprox. x = -14..18 em relação ao centro
+# do obstáculo); a hitbox cobre toda essa oscilação.
+const HANGING_ROPE_WIDTH := 36.0
+const HANGING_ROPE_X := 2.0
+# A corda vai do topo do canvas até dentro da hitbox do soldado, sem deixar vão.
+const HANGING_ROPE_BOTTOM := -HANGING_GAP - 20.0
 const DESPAWN_X := -520.0
 
 const STATIC_TYPES := {
@@ -31,6 +37,7 @@ const STATIC_TYPES := {
 @onready var sprite: Sprite2D = $Sprite
 @onready var animated_sprite: AnimatedSprite2D = $AnimatedSprite
 @onready var collision: CollisionShape2D = $CollisionShape
+@onready var rope_collision: CollisionShape2D = $RopeCollision
 
 var move_speed: float = 0.0
 var type_id: String = ""
@@ -71,6 +78,7 @@ func _physics_process(delta: float) -> void:
 func _setup_static(config: Dictionary) -> void:
 	var texture: Texture2D = config.texture
 	animated_sprite.visible = false
+	rope_collision.disabled = true
 	sprite.visible = true
 	sprite.texture = texture
 	sprite.scale = Vector2.ONE
@@ -87,6 +95,7 @@ func _setup_hanging() -> void:
 	animated_sprite.offset = Vector2(0.0, -HANGING_GAP - HANGING_CANVAS_SIZE.y / 2.0)
 	animated_sprite.play(&"hang")
 	_set_collision_shape(Vector2(44.0, 50.0), Vector2(0.0, -HANGING_GAP - 26.0))
+	_set_rope_collision()
 
 
 func _setup_tank(
@@ -103,7 +112,21 @@ func _setup_tank(
 	var bottom_margin := 4.0
 	animated_sprite.offset = Vector2(0.0, -(canvas_size.y / 2.0 - bottom_margin))
 	animated_sprite.play(animation_name)
+	rope_collision.disabled = true
 	_set_collision_shape(hitbox_size, Vector2(0.0, -hitbox_size.y / 2.0))
+
+
+## Adiciona a hitbox vertical da corda: encostar na corda também derruba o
+## jogador, então o soldado pendurado só pode ser vencido escorregando por
+## baixo (não é possível pular por cima).
+func _set_rope_collision() -> void:
+	var top := -HANGING_GAP - HANGING_CANVAS_SIZE.y
+	var bottom := HANGING_ROPE_BOTTOM
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(HANGING_ROPE_WIDTH, bottom - top)
+	rope_collision.shape = shape
+	rope_collision.position = Vector2(HANGING_ROPE_X, (top + bottom) / 2.0)
+	rope_collision.disabled = false
 
 
 func _set_collision_shape(size: Vector2, center: Vector2) -> void:
