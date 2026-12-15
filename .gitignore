@@ -21,5 +21,15 @@ mono_crash.*.json
 
 # Export outputs
 *.exe
+*.apk
+*.aab
+*.ipa
+*.idsig
+/build/
 # Uncomment if your project does not version PCK files as runtime dependencies.
 # *.pck
+
+# Sistema operacional / editores
+.DS_Store
+Thumbs.db
+*.log
