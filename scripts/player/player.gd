@@ -8,6 +8,7 @@ extends CharacterBody2D
 signal jumped
 signal slide_started
 signal landed
+signal dash_started
 
 const GRAVITY := 2600.0
 const JUMP_VELOCITY := -1080.0
@@ -87,6 +88,7 @@ func slide() -> bool:
 		velocity.y = minf(velocity.y + FAST_FALL_ADD, MAX_FALL_SPEED)
 		velocity.y = maxf(velocity.y, FAST_FALL_MIN)
 		_pending_slide = true
+		dash_started.emit()
 		return true
 	if is_sliding:
 		_slide_time_left = SLIDE_DURATION
@@ -101,6 +103,20 @@ func freeze() -> void:
 	_pending_slide = false
 	velocity = Vector2.ZERO
 	sprite.pause()
+
+
+## Retângulo global da hitbox ativa (em pé ou escorregando), usado em
+## cálculos de quase colisão.
+func get_hit_rect() -> Rect2:
+	var shape_node := sliding_shape if is_sliding else standing_shape
+	return _global_rect_for(shape_node)
+
+
+func _global_rect_for(shape_node: CollisionShape2D) -> Rect2:
+	var rect_shape := shape_node.shape as RectangleShape2D
+	if rect_shape == null:
+		return Rect2(position, Vector2.ZERO)
+	return Rect2(shape_node.global_position - rect_shape.size / 2.0, rect_shape.size)
 
 
 func _physics_process(delta: float) -> void:

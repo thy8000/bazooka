@@ -6,18 +6,23 @@ O jogo é horizontal (landscape), pensado para telas 16:9 e adaptável a diferen
 
 ## Estado atual
 
-O **MVP jogável** está implementado e testado localmente:
+O **MVP jogável** está implementado e a **Sprint 1 (polimento de gameplay e apresentação)** foi concluída:
 
-- Menu principal com cenário em movimento e personagem correndo.
+- Menu principal com cenário em movimento, personagem correndo e música própria.
 - Personagem controlável com animações de corrida, pulo e escorregão.
 - Controles por gestos de toque (swipe) e teclado para desenvolvimento.
 - Cenário com rolagem contínua e paralaxe em 6 camadas.
 - Geração procedural de obstáculos com dificuldade crescente e velocidade que aumenta continuamente sem teto (com aceleração maior, mais spawns, obstáculos duplos espaçados e sequências de cima/baixo após 1 min 30 s).
-- Colisões e tela de Game Over.
-- Pontuação por distância e salvamento local do recorde.
+- Colisões e tela de Game Over com fade-in.
+- Pontuação por distância + bônus de **quase colisão** (+10 pontos ao passar raspando) e salvamento local do recorde.
+- **Áudio** completo com sons e músicas provisórios procedurais (pool de SFX, música em loop com fade, clique nos botões).
+- **Feedback** de pulo, pouso, escorregão e dash: partículas de poeira, tremor de tela e flash na colisão, vibração no Android.
+- **Pausa** pelo botão `II` no HUD, teclas `Esc`/`P` ou automaticamente ao perder o foco do app, com menu de pausa (Continuar, Reiniciar, Menu).
+- **Tutorial contextual** persistido: dicas de pulo, escorregão e dash-cancel aparecem uma única vez cada.
+- **Transições** com fade entre menu, jogo, reinício e Game Over.
 - Reinício da partida e volta ao menu.
 
-Ainda não fazem parte desta etapa: áudio, exportação configurada para Android/iOS, ícone em alta resolução, moedas, skins, loja, anúncios e rankings online. Veja o [roadmap](docs/roadmap.md).
+Ainda não fazem parte: exportação configurada para Android/iOS, ícone em alta resolução, moedas, power-ups, missões, skins, loja, anúncios e rankings online. O plano das próximas sprints está em [docs/plano-sprints.md](docs/plano-sprints.md) e o [roadmap](docs/roadmap.md).
 
 ## Tecnologias
 
@@ -25,7 +30,7 @@ Ainda não fazem parte desta etapa: áudio, exportação configurada para Androi
 - **Linguagem:** GDScript.
 - **Plataformas-alvo:** Android (primeiro) e iOS (futuro).
 - **Versionamento:** Git + GitHub.
-- **Ferramentas de apoio:** scripts GDScript em `tools/` para extrair os assets e gerar as animações.
+- **Ferramentas de apoio:** scripts GDScript em `tools/` para extrair os assets, gerar as animações e sintetizar os áudios provisórios.
 
 ## Como executar
 
@@ -47,14 +52,15 @@ godot --headless --path . --import   # reimporta os assets
 |------|----------------|---------------------------|
 | Pular | Deslizar para cima | `Espaço`, `W` ou `↑` |
 | Escorregar | Deslizar para baixo | `S` ou `↓` |
-| Reiniciar (Game Over) | Botão **Jogar Novamente** | `R` ou `Enter` |
-| Voltar ao menu (Game Over) | Botão **Menu Principal** | `Esc` |
+| Pausar / retomar | Botão `II` no HUD; **Continuar** no menu de pausa | `Esc` ou `P` |
+| Reiniciar (Game Over/Pausa) | Botão **Jogar Novamente** / **Reiniciar** | `R` ou `Enter` |
+| Voltar ao menu (Game Over/Pausa) | Botão **Menu Principal** | `Esc` |
 
-Deslizar para baixo no ar acelera a queda e já inicia o escorregão ao pousar.
+Deslizar para baixo no ar acelera a queda (dash) e já inicia o escorregão ao pousar. Perder o foco do app durante a partida pausa automaticamente. Passar raspando por um obstáculo (folga vertical de até 44 px) concede +10 pontos de bônus.
 
 ## Testes
 
-Os testes rodam sem interface gráfica. O `smoke_test` valida 200 verificações e cobre salvamento do recorde (incluindo saves inválidos/corrompidos e escrita atômica), reconhecimento de swipe (`SwipeDetector`), movimentação do jogador, limites do dash, geometria dos obstáculos, geração procedural e integração da cena de jogo. O `stress_test` simula 10 minutos de partida para verificar geração/liberação de obstáculos:
+Os testes rodam sem interface gráfica. O `smoke_test` valida 278 verificações e cobre salvamento do recorde e dicas de tutorial (incluindo saves inválidos/corrompidos e escrita atômica), reconhecimento de swipe (`SwipeDetector`), áudio (`AudioManager`), movimentação do jogador, limites do dash, geometria dos obstáculos, tremor de tela, geração procedural, pausa, quase colisão, tutorial contextual, transições e integração das cenas de jogo e menu. O `stress_test` simula 10 minutos de partida para verificar geração/liberação de obstáculos (8 verificações):
 
 ```bash
 godot --headless --path . res://tests/smoke_test.tscn
@@ -70,32 +76,44 @@ bazooka/
 ├── art_source/            # Folhas originais de 2019 (ignoradas pelo importador)
 ├── assets/
 │   ├── animations/        # Recursos SpriteFrames (.tres) gerados
-│   ├── audio/             # Reservado para efeitos e música
+│   ├── audio/
+│   │   ├── music/         # Músicas procedurais em loop (menu_theme, run_theme)
+│   │   └── sfx/           # Efeitos sonoros procedurais (jump, slide, dash, ...)
 │   ├── fonts/             # Reservado para fontes
 │   └── sprites/
 │       ├── background/    # 6 camadas tileáveis do cenário
 │       ├── obstacles/     # Rochas, atirador, tanques e soldado pendurado
 │       ├── player/        # Quadros de corrida, escorregão e pulo
 │       └── ui/            # Ícone do aplicativo
-├── docs/                  # Proposta, arquitetura, assets, roadmap e auditoria
+├── docs/                  # Proposta, arquitetura, assets, roadmap, plano de sprints e auditorias
 ├── scenes/
 │   ├── main_menu.tscn     # Cena principal
 │   ├── game.tscn          # Partida
 │   ├── prefabs/           # Jogador, obstáculo e cenário rolante reutilizáveis
-│   └── ui/                # HUD e Game Over
+│   └── ui/                # HUD, Game Over e menu de pausa
 ├── scripts/
-│   ├── autoload/          # SaveData (recorde local)
+│   ├── autoload/          # SaveData, AudioManager e SceneTransition
 │   ├── core/              # GameConfig, ObstacleTypes (configuração e tipos)
+│   ├── fx/                # ScreenShake (tremor de tela)
 │   ├── game/              # Gameplay, obstáculos e spawner
 │   ├── input/             # SwipeDetector (reconhecimento de gestos)
-│   ├── player/            # Controle do personagem
-│   ├── ui/                # Menu, HUD e Game Over
+│   ├── player/            # Controle do personagem e PlayerFx (partículas)
+│   ├── ui/                # Menu, HUD, Game Over e menu de pausa
 │   └── world/             # Cenário com paralaxe
 ├── tests/                 # Testes de fumaça e de estresse headless
-├── tools/                 # Extração de assets e geração de animações
+├── tools/                 # Extração de assets, animações e geração de áudio
 ├── project.godot
 └── .gitignore
 ```
+
+### Gerar novamente os áudios provisórios
+
+```bash
+godot --headless --path . --script res://tools/generate_audio.gd
+godot --headless --path . --import
+```
+
+Os WAVs podem ser substituídos por sons licenciados mantendo os mesmos nomes (ver [docs/assets.md](docs/assets.md)).
 
 ## Documentação
 
@@ -103,6 +121,7 @@ bazooka/
 - [Arquitetura e decisões técnicas](docs/arquitetura.md)
 - [Inventário e pipeline de assets](docs/assets.md)
 - [Roadmap por etapas](docs/roadmap.md)
+- [Plano de implementação em 3 sprints](docs/plano-sprints.md)
 - [Auditoria de segurança, performance e estabilidade](docs/auditoria.md)
 - [Auditoria de clean code e arquitetura](docs/auditoria-arquitetura.md)
 

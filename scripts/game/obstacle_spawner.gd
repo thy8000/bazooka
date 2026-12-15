@@ -81,6 +81,7 @@ var obstacles_root: Node2D
 var enabled: bool = false
 var elapsed: float = 0.0
 var distance: float = 0.0
+var bonus_score: int = 0
 var current_speed: float = BASE_SPEED
 
 var _ground_y: float = GameConfig.ground_y_for(GameConfig.VIEW_HEIGHT)
@@ -108,6 +109,7 @@ func reset() -> void:
 	enabled = false
 	elapsed = 0.0
 	distance = 0.0
+	bonus_score = 0
 	current_speed = BASE_SPEED
 	_spawn_count = 0
 	_spawn_timer = 0.0
@@ -133,9 +135,15 @@ func stop() -> void:
 			child.set_physics_process(false)
 
 
-## Pontuação atual baseada na distância percorrida.
+## Pontuação atual: distância percorrida mais bônus (ex.: quase colisões).
 func get_score() -> int:
-	return int(distance * POINTS_PER_PIXEL)
+	return int(distance * POINTS_PER_PIXEL) + bonus_score
+
+
+## Soma pontos de bônus (ex.: quase colisões). Valores não positivos são ignorados.
+func add_bonus_points(points: int) -> void:
+	if points > 0:
+		bonus_score += points
 
 
 func _physics_process(delta: float) -> void:

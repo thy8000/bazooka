@@ -1,6 +1,38 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/hud.gd" id="1_script"]
+
+[sub_resource type="StyleBoxFlat" id="PauseNormal"]
+content_margin_left = 12.0
+content_margin_top = 6.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+bg_color = Color(0.22, 0.145, 0.08, 0.72)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.17, 0.105, 0.055, 0.9)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="PauseHover"]
+content_margin_left = 12.0
+content_margin_top = 6.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+bg_color = Color(0.36, 0.25, 0.15, 0.92)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(1, 0.82, 0.3, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
 
 [node name="HUD" type="Control"]
 layout_mode = 3
@@ -29,6 +61,7 @@ theme_override_constants/margin_bottom = 18
 layout_mode = 2
 size_flags_vertical = 0
 mouse_filter = 2
+theme_override_constants/separation = 18
 
 [node name="ScoreLabel" type="Label" parent="Margin/TopBar"]
 layout_mode = 2
@@ -53,3 +86,52 @@ theme_override_constants/outline_size = 8
 theme_override_font_sizes/font_size = 30
 text = "RECORDE  000000"
 horizontal_alignment = 2
+
+[node name="PauseButton" type="Button" parent="Margin/TopBar"]
+custom_minimum_size = Vector2(64, 54)
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(1, 0.956, 0.82, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(0.9, 0.88, 0.75, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 26
+theme_override_styles/normal = SubResource("PauseNormal")
+theme_override_styles/hover = SubResource("PauseHover")
+theme_override_styles/pressed = SubResource("PauseHover")
+theme_override_styles/focus = SubResource("PauseHover")
+text = "II"
+
+[node name="HintLabel" type="Label" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 88.0
+offset_bottom = 142.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.956, 0.82, 1)
+theme_override_colors/font_outline_color = Color(0.17, 0.105, 0.055, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 34
+text = ""
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BonusLabel" type="Label" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 150.0
+offset_bottom = 194.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.82, 0.3, 1)
+theme_override_colors/font_outline_color = Color(0.17, 0.105, 0.055, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 28
+text = ""
+horizontal_alignment = 1
+vertical_alignment = 1

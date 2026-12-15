@@ -86,8 +86,35 @@ Posicionamento vertical no jogo (referência para `1280 × 720`, com `ground_y =
 | `assets/animations/tank_drive_frames.tres` | `drive` | 8 fps | sim |
 | `assets/animations/tank_wave_frames.tres` | `wave` | 8 fps | sim |
 
+## Áudio procedural (provisório)
+
+O pacote original não tinha áudio. Para não atrasar o polimento nem depender de licenças, `tools/generate_audio.gd` sintetiza WAVs 16-bit mono a 22.050 Hz de forma reproduzível (seed fixa):
+
+| Pasta | Arquivo | Uso | Duração |
+|-------|---------|-----|---------|
+| `assets/audio/sfx/` | `jump.wav` | Pulo (e dash-cancel) | 0,20 s |
+| | `slide.wav` | Escorregão | 0,30 s |
+| | `dash.wav` | Dash aéreo | 0,18 s |
+| | `land.wav` | Pouso | 0,14 s |
+| | `hit.wav` | Colisão | 0,45 s |
+| | `near_miss.wav` | Bônus de quase colisão | 0,22 s |
+| | `new_record.wav` | Novo recorde | 0,85 s |
+| | `click.wav` | Clique em botões | 0,08 s |
+| `assets/audio/music/` | `menu_theme.wav` | Música do menu (loop) | 17,88 s |
+| | `run_theme.wav` | Música da corrida (loop) | 14,01 s |
+
+Para regenerar e importar:
+
+```bash
+godot --headless --path . --script res://tools/generate_audio.gd
+godot --headless --path . --import
+```
+
+Os arquivos são **provisórios**: podem ser substituídos por sons licenciados ou produzidos sob medida mantendo os mesmos nomes e caminhos (o `AudioManager` carrega por nome lógico; o loop das músicas é configurado em código usando a duração do stream).
+
 ## Observações e pendências de arte
 
 - O ícone original é `100 × 100 px`; para Google Play/App Store será preciso produzir um ícone em alta resolução (ex.: `512 × 512`) e o ícone adaptativo Android.
-- Não havia fontes nem áudios no pacote; a interface usa a fonte padrão do Godot. `assets/fonts/` e `assets/audio/` estão reservados para quando esses materiais forem adicionados.
+- Não havia fontes no pacote; a interface usa a fonte padrão do Godot. `assets/fonts/` segue reservado para quando uma fonte personalizada for definida.
+- Os áudios atuais são procedurais/provisórios (ver seção acima); a Sprint 2 precisará de sprites novos do designer (moeda, ícones de power-up, medalha e ícone adaptativo) — ver `docs/plano-sprints.md`.
 - Os arquivos `.import` e `.uid` gerados pelo Godot fazem parte do projeto e devem ser versionados junto com os assets.

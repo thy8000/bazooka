@@ -22,6 +22,8 @@ config/icon="res://assets/sprites/ui/icon.png"
 [autoload]
 
 SaveData="*res://scripts/autoload/save_data.gd"
+AudioManager="*res://scripts/autoload/audio_manager.gd"
+SceneTransition="*res://scripts/autoload/scene_transition.gd"
 
 [display]
 

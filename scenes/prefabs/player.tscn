@@ -1,7 +1,8 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player.gd" id="1_script"]
 [ext_resource type="SpriteFrames" path="res://assets/animations/player_frames.tres" id="2_frames"]
+[ext_resource type="Script" path="res://scripts/player/player_fx.gd" id="3_fx"]
 
 [sub_resource type="RectangleShape2D" id="StandingShape_rect"]
 size = Vector2(46, 86)
@@ -28,3 +29,6 @@ shape = SubResource("StandingShape_rect")
 position = Vector2(12, -19)
 shape = SubResource("SlidingShape_rect")
 disabled = true
+
+[node name="Fx" type="Node2D" parent="."]
+script = ExtResource("3_fx")

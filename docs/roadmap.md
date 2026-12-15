@@ -33,16 +33,19 @@ O desenvolvimento foi dividido em etapas pequenas, priorizando um núcleo jogáv
 - [x] Auditoria de clean code e arquitetura (ver `docs/auditoria-arquitetura.md`).
 - [x] Validação visual em 1280×720 (menu, gameplay, pulo, escorregão, Game Over e todos os obstáculos).
 
-## Etapa 3 — Polimento de gameplay e apresentação (próxima)
+## Etapa 3 — Polimento de gameplay e apresentação (em andamento)
 
 - [ ] Playtest em dispositivo Android real e ajuste fino de velocidade, gravidade, intervalos e hitboxes.
-- [ ] Adicionar áudio: efeitos de pulo, escorregão, colisão, pontuação e música de fundo (definir se serão criados ou licenciados).
-- [ ] Feedback visual extra: partículas de poeira, leve tremor de tela na colisão, transições entre cenas.
+- [x] Adicionar áudio: efeitos de pulo, escorregão, dash, pouso, colisão, quase colisão, novo recorde e clique; músicas de menu e corrida (`tools/generate_audio.gd` + autoload `AudioManager`). Sons provisórios procedurais, substituíveis por material licenciado mantendo os nomes.
+- [x] Feedback visual extra: partículas de poeira (pulo, pouso, escorregão, dash e corrida), tremor de tela e flash no impacto, vibração no Android, transições com fade entre cenas e animação de entrada do Game Over.
 - [ ] Ícone em alta resolução e ícone adaptativo Android.
 - [ ] Avaliar fonte personalizada para a interface.
-- [ ] Tela de pausa/instruções iniciais (opcional).
+- [x] Tela de pausa (botão no HUD, `Esc`/`P` e pausa automática ao perder foco) e tutorial contextual persistido (dicas de pulo, escorregão e dash-cancel).
 - [ ] Testar em proporções 20:9, 19.5:9 e 4:3.
+- [x] Bônus de quase colisão (near miss) com aviso no HUD.
 - [x] Auditoria de segurança, performance e estabilidade (ver `docs/auditoria.md`).
+
+> Plano detalhado das 3 sprints (polimento → retenção → publicação): [plano-sprints.md](plano-sprints.md).
 
 ## Etapa 4 — Build Android e publicação
 
@@ -59,10 +62,11 @@ O desenvolvimento foi dividido em etapas pequenas, priorizando um núcleo jogáv
 - [ ] Configurar ícone, launch screen, orientação e assinatura.
 - [ ] TestFlight e submissão à App Store.
 
-## Pós-MVP (fora do escopo inicial)
+## Pós-MVP (Sprint 2 e 3 — ver `docs/plano-sprints.md`)
 
 - [ ] Moedas e coletáveis durante a corrida.
+- [ ] Power-ups (Bazooka, escudo, ímã), missões diárias e medalhas.
 - [ ] Skins e loja.
-- [ ] Anúncios (integração com plugin Android/iOS).
+- [ ] Anúncios recompensados (integração com plugin Android/iOS).
 - [ ] Rankings online e conquistas.
 - [ ] Novos cenários e obstáculos.

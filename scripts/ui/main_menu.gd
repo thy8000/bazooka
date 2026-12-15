@@ -12,13 +12,17 @@ var _starting: bool = false
 
 
 func _ready() -> void:
+	get_tree().paused = false
 	background.scroll_speed = MENU_SCROLL_SPEED
+	AudioManager.bind_button(start_button)
 	start_button.pressed.connect(_on_start_pressed)
+	SceneTransition.transition_failed.connect(_on_transition_failed)
 	high_score_label.text = "RECORDE  %06d" % SaveData.high_score
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 	runner.play(&"run")
 	start_button.grab_focus.call_deferred()
+	AudioManager.play_music(&"menu")
 
 
 func _layout() -> void:
@@ -27,10 +31,11 @@ func _layout() -> void:
 
 
 func _on_start_pressed() -> void:
-	if _starting:
+	if _starting or SceneTransition.is_transitioning():
 		return
 	_starting = true
-	var err := get_tree().change_scene_to_file(GameConfig.SCENE_GAME)
-	if err != OK:
-		_starting = false
-		push_error("Não foi possível abrir a cena de jogo (erro %d)." % err)
+	SceneTransition.change_scene(GameConfig.SCENE_GAME)
+
+
+func _on_transition_failed() -> void:
+	_starting = false

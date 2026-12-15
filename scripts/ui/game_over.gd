@@ -5,6 +5,8 @@ extends Control
 signal restart_requested
 signal menu_requested
 
+const FADE_IN_TIME := 0.25
+
 @onready var score_label: Label = $Center/Panel/Margin/VBox/ScoreLabel
 @onready var best_label: Label = $Center/Panel/Margin/VBox/BestLabel
 @onready var new_record_label: Label = $Center/Panel/Margin/VBox/NewRecordLabel
@@ -14,6 +16,8 @@ signal menu_requested
 
 func _ready() -> void:
 	hide()
+	AudioManager.bind_button(restart_button)
+	AudioManager.bind_button(menu_button)
 	restart_button.pressed.connect(func() -> void: restart_requested.emit())
 	menu_button.pressed.connect(func() -> void: menu_requested.emit())
 
@@ -24,3 +28,10 @@ func show_result(final_score: int, high_score: int, is_new_record: bool) -> void
 	new_record_label.visible = is_new_record
 	show()
 	restart_button.grab_focus.call_deferred()
+	_play_appear_animation()
+
+
+func _play_appear_animation() -> void:
+	modulate.a = 0.0
+	var tween := create_tween()
+	tween.tween_property(self, "modulate:a", 1.0, FADE_IN_TIME)

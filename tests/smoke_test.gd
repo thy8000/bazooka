@@ -16,11 +16,14 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_test_save_data()
 	_test_swipe_detector()
+	_test_audio_manager()
 	await _test_player()
 	await _test_obstacles()
 	await _test_background()
+	await _test_fx()
 	await _test_spawner()
 	await _test_game_integration()
+	await _test_main_menu()
 	_print_summary()
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -58,9 +61,10 @@ func _test_save_data() -> void:
 	print("SaveData")
 	var original_path := SaveData.save_path
 	var original_score := SaveData.high_score
+	var original_hints: Dictionary = SaveData.seen_hints.duplicate()
 	_remove_file(SAVE_TEST_PATH)
 	SaveData.save_path = SAVE_TEST_PATH
-	SaveData.high_score = 0
+	SaveData.load_data()
 
 	_check(SaveData.submit_score(120), "primeira pontuação vira recorde")
 	_check(SaveData.high_score == 120, "recorde atualizado em memória")
@@ -123,8 +127,33 @@ func _test_save_data() -> void:
 	_check(SaveData.submit_score(SaveData.MAX_HIGH_SCORE + 1000), "pontuação acima do limite é limitada")
 	_check(SaveData.high_score == SaveData.MAX_HIGH_SCORE, "recorde respeita o limite de sanidade")
 
+	# Dicas de tutorial: persistência, IDs desconhecidos e valores inválidos.
+	SaveData.seen_hints.clear()
+	_check(not SaveData.has_seen_hint(SaveData.HINT_JUMP), "dica começa não vista")
+	SaveData.mark_hint_seen(SaveData.HINT_JUMP)
+	SaveData.mark_hint_seen("desconhecido")
+	_check(SaveData.has_seen_hint(SaveData.HINT_JUMP), "dica marcada como vista em memória")
+	_check(not SaveData.seen_hints.has("desconhecido"), "ID de dica desconhecido é ignorado")
+	SaveData.mark_hint_seen(SaveData.HINT_SLIDE)
+	SaveData.mark_hint_seen(SaveData.HINT_SLIDE)
+	SaveData.load_data()
+	_check(
+		SaveData.has_seen_hint(SaveData.HINT_JUMP) and SaveData.has_seen_hint(SaveData.HINT_SLIDE),
+		"dicas vistas são persistidas e recarregadas"
+	)
+	_check(not SaveData.has_seen_hint(SaveData.HINT_DASH), "dica ainda não vista permanece falsa")
+	_check(SaveData.high_score == SaveData.MAX_HIGH_SCORE, "marcar dica preserva o recorde")
+	var hint_config := ConfigFile.new()
+	hint_config.load(SAVE_TEST_PATH)
+	hint_config.set_value(SaveData.SECTION_TUTORIAL, "seen_dash", "sim")
+	hint_config.save(SAVE_TEST_PATH)
+	SaveData.load_data()
+	_check(not SaveData.has_seen_hint(SaveData.HINT_DASH), "valor inválido de dica é ignorado")
+	_check(SaveData.has_seen_hint(SaveData.HINT_JUMP), "dicas válidas continuam carregando")
+
 	SaveData.save_path = original_path
 	SaveData.high_score = original_score
+	SaveData.seen_hints = original_hints
 	_remove_file(SAVE_TEST_PATH)
 	_remove_file(SAVE_TEST_PATH + ".tmp")
 
@@ -166,6 +195,31 @@ func _test_swipe_detector() -> void:
 	swipe.cancel()
 
 
+func _test_audio_manager() -> void:
+	print("AudioManager")
+	for sound_name in [&"jump", &"slide", &"dash", &"land", &"hit", &"near_miss", &"new_record", &"click"]:
+		_check(AudioManager.has_sfx(sound_name), "efeito %s disponível" % sound_name)
+	_check(
+		AudioManager.has_music(&"menu") and AudioManager.has_music(&"run"),
+		"músicas de menu e corrida disponíveis"
+	)
+	var run_stream: AudioStreamWAV = AudioManager._music_streams.get(&"run")
+	_check(
+		run_stream != null and run_stream.loop_mode == AudioStreamWAV.LOOP_FORWARD and run_stream.loop_end > 0,
+		"música de corrida configurada em loop"
+	)
+	_check(AudioManager.play_sfx(&"click"), "tocar efeito existente retorna true")
+	_check(not AudioManager.play_sfx(&"nao_existe"), "efeito inexistente é ignorado sem erro")
+	_check(AudioManager.play_music(&"menu"), "música do menu inicia")
+	_check(AudioManager.get_current_music() == &"menu", "faixa atual registrada")
+	_check(AudioManager.play_music(&"menu"), "repetir a faixa atual não reinicia")
+	_check(AudioManager.play_music(&"run"), "troca para a música da corrida")
+	_check(AudioManager.get_current_music() == &"run", "música da corrida ativa")
+	AudioManager.stop_music()
+	_check(AudioManager.get_current_music() == &"", "stop_music limpa a faixa atual")
+	_check(AudioManager._sfx_pool.size() == AudioManager.SFX_POOL_SIZE, "pool de efeitos tem tamanho fixo")
+
+
 func _test_player() -> void:
 	print("Player")
 	var world := Node2D.new()
@@ -176,6 +230,12 @@ func _test_player() -> void:
 	player.set_ground_y(602.0)
 	await get_tree().physics_frame
 
+	_check(player.get_node_or_null("Fx") != null, "jogador tem efeitos visuais (poeira)")
+	var standing_rect := player.get_hit_rect()
+	_check(
+		standing_rect.size.is_equal_approx(Vector2(46.0, 86.0)),
+		"hitbox em pé usada no cálculo de quase colisão"
+	)
 	_check(player.is_grounded, "começa no chão")
 	_check(player.jump(), "pulo é aceito no chão")
 	_check(not player.is_grounded, "fica no ar após pular")
@@ -196,6 +256,10 @@ func _test_player() -> void:
 	_check(player.slide(), "escorregão é aceito no chão")
 	_check(player.is_sliding, "entra no estado de escorregão")
 	_check(player.standing_shape.disabled and not player.sliding_shape.disabled, "hitbox baixa é ativada")
+	_check(
+		player.get_hit_rect().size.is_equal_approx(Vector2(96.0, 38.0)),
+		"hitbox de escorregão é usada no cálculo de quase colisão"
+	)
 
 	var slide_frames := 0
 	while player.is_sliding and slide_frames < 180:
@@ -207,7 +271,10 @@ func _test_player() -> void:
 	player.jump()
 	await get_tree().physics_frame
 	_check(not player.is_grounded, "novo pulo inicia")
+	var dash_count := [0]
+	player.dash_started.connect(func() -> void: dash_count[0] += 1)
 	player.slide()
+	_check(dash_count[0] == 1, "dash aéreo emite sinal para áudio/partículas")
 	_check(player.velocity.y >= 800.0, "deslizar no ar acelera a queda")
 	_check(not player.is_sliding, "escorregão no ar fica agendado até o pouso")
 	frames = 0
@@ -290,6 +357,13 @@ func _test_obstacles() -> void:
 		_check(absf(obstacle.position.y - 602.0) < 0.01, "%s fica apoiado no chão" % type_id)
 		var has_visual: bool = obstacle.sprite.visible != obstacle.animated_sprite.visible
 		_check(has_visual, "%s tem exatamente um visual ativo" % type_id)
+		var hit_rects := obstacle.get_hit_rects()
+		var expected_rects := 2 if type_id == "hanging" else 1
+		_check(hit_rects.size() == expected_rects, "%s expõe %d hitbox(es) para quase colisão" % [type_id, expected_rects])
+		_check(
+			hit_rects[0].size.is_equal_approx(shape.size),
+			"%s retângulo de colisão corresponde à hitbox" % type_id
+		)
 		boxes[type_id] = {
 			"size": shape.size,
 			"center": obstacle.collision.position,
@@ -407,6 +481,26 @@ func _test_background() -> void:
 	await get_tree().process_frame
 
 
+func _test_fx() -> void:
+	print("ScreenShake")
+	var shake := ScreenShake.new()
+	add_child(shake)
+	await get_tree().process_frame
+	_check(
+		shake.anchor_mode == Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT,
+		"câmera de tremor ancorada no canto superior esquerdo"
+	)
+	_check(not shake.is_shaking(), "começa sem tremor")
+	shake.shake(10.0, 0.2)
+	_check(shake.is_shaking(), "shake ativa o tremor")
+	shake._process(0.1)
+	_check(shake.offset.length() > 0.0, "tremor desloca a câmera")
+	shake._process(0.2)
+	_check(not shake.is_shaking() and shake.offset == Vector2.ZERO, "tremor decai e zera o deslocamento")
+	shake.queue_free()
+	await get_tree().process_frame
+
+
 func _test_spawner() -> void:
 	print("ObstacleSpawner")
 	var root := Node2D.new()
@@ -427,7 +521,14 @@ func _test_spawner() -> void:
 
 	_check(spawner.elapsed > 6.9 and spawner.elapsed < 7.1, "tempo acumulado")
 	_check(spawner.distance > 0.0, "distância acumulada")
-	_check(spawner.get_score() == int(spawner.distance * spawner.POINTS_PER_PIXEL), "pontuação proporcional à distância")
+	var distance_score := int(spawner.distance * spawner.POINTS_PER_PIXEL)
+	_check(spawner.get_score() == distance_score, "pontuação proporcional à distância")
+	spawner.add_bonus_points(25)
+	_check(spawner.get_score() == distance_score + 25, "bônus (quase colisão) soma à pontuação")
+	spawner.add_bonus_points(-10)
+	spawner.add_bonus_points(0)
+	_check(spawner.bonus_score == 25, "bônus não positivo é ignorado")
+	spawner.bonus_score = 0
 	_check(spawner.current_speed > spawner.BASE_SPEED, "velocidade aumenta com o tempo")
 	_check(spawner.current_speed <= spawner.MAX_SPEED + 0.01, "velocidade respeita a primeira rampa")
 
@@ -760,9 +861,11 @@ func _test_game_integration() -> void:
 	print("Integração da cena de jogo")
 	var original_path := SaveData.save_path
 	var original_score := SaveData.high_score
+	var original_hints: Dictionary = SaveData.seen_hints.duplicate()
 	_remove_file(GAME_SAVE_TEST_PATH)
 	SaveData.save_path = GAME_SAVE_TEST_PATH
 	SaveData.high_score = 0
+	SaveData.seen_hints.clear()
 
 	var game: Node2D = preload("res://scenes/game.tscn").instantiate()
 	add_child(game)
@@ -774,12 +877,59 @@ func _test_game_integration() -> void:
 	_check(is_equal_approx(game.player.position.y, game._ground_y), "jogador alinhado à linha do chão")
 	_check(game.background.scroll_speed > 0.0, "cenário em movimento")
 	_check(game.hud.score_label.text.contains("000000"), "HUD mostra pontuação inicial")
+	_check(AudioManager.get_current_music() == &"run", "música de corrida inicia com a partida")
+	_check(not game.pause_menu.visible, "menu de pausa começa oculto")
 
-	# Perda de foco no meio de um toque não pode deixar o estado preso.
+	# HUD: dicas e avisos de bônus.
+	game.hud.show_hint("Dica de teste", 0.05)
+	_check(game.hud.hint_label.visible and game.hud.hint_label.text == "Dica de teste", "HUD exibe dica contextual")
+	game.hud.show_bonus("+10 QUASE!")
+	_check(game.hud.bonus_label.visible and game.hud.bonus_label.text.contains("QUASE"), "HUD exibe aviso de bônus")
+	game.hud.hide_bonus()
+	_check(not game.hud.bonus_label.visible, "aviso de bônus pode ser escondido")
+
+	# Pausa pelo botão do HUD e retomada.
+	game.hud.pause_button.pressed.emit()
+	_check(game.state == game.State.PAUSED, "botão de pausa pausa a partida")
+	_check(game.pause_menu.visible and get_tree().paused, "painel de pausa exibido e árvore pausada")
+	game.resume()
+	_check(
+		game.state == game.State.PLAYING and not game.pause_menu.visible and not get_tree().paused,
+		"retomar fecha o painel e volta a jogar"
+	)
+
+	# Perda de foco no meio de um toque cancela o gesto e pausa automaticamente.
 	game._begin_pointer(Vector2(400.0, 300.0), 3)
 	_check(game._swipe.is_active(), "toque é registrado")
 	game._notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
 	_check(not game._swipe.is_active(), "perda de foco limpa o estado do toque")
+	_check(game.state == game.State.PAUSED and game.pause_menu.visible, "perda de foco pausa a partida")
+	game.resume()
+	_check(game.state == game.State.PLAYING and not get_tree().paused, "partida é retomada após pausa automática")
+
+	# Tutorial contextual: primeira dica de pulo aparece uma única vez.
+	game.spawner._create_obstacle(ObstacleTypes.ROCK_A, 5000.0)
+	_check(game.hud.hint_label.visible and game.hud.hint_label.text.contains("cima"), "primeira dica ensina a pular")
+	_check(SaveData.has_seen_hint(SaveData.HINT_JUMP), "dica de pulo marcada como vista")
+	_check(game._spawned_count >= 1, "contador de obstáculos vistos atualizado")
+	_check(not SaveData.has_seen_hint(SaveData.HINT_SLIDE), "dica de escorregão continua pendente")
+	for child in game.obstacles_root.get_children():
+		child.queue_free()
+
+	# Quase colisão: rocha passa raspando por baixo do jogador no ar.
+	game.player.position.y = game._ground_y - 50.0
+	var near_rock: Obstacle = preload("res://scenes/prefabs/obstacle.tscn").instantiate()
+	game.obstacles_root.add_child(near_rock)
+	near_rock.setup(ObstacleTypes.ROCK_A, game._ground_y, game.player.position.x - 55.0, 0.0)
+	var bonus_before: int = game.spawner.bonus_score
+	game._check_near_misses()
+	_check(game.spawner.bonus_score == bonus_before + game.NEAR_MISS_BONUS, "passar raspando concede bônus de quase colisão")
+	_check(near_rock.near_miss_checked, "quase colisão é contada uma vez por obstáculo")
+	_check(game.hud.bonus_label.visible, "HUD mostra aviso de quase colisão")
+	game._check_near_misses()
+	_check(game.spawner.bonus_score == bonus_before + game.NEAR_MISS_BONUS, "mesmo obstáculo não concede bônus duas vezes")
+	near_rock.queue_free()
+	game.player.position.y = game._ground_y
 
 	# Simula distância e posiciona uma rocha sobre o jogador.
 	game.spawner.distance = 500.0
@@ -797,24 +947,45 @@ func _test_game_integration() -> void:
 	_check(not game.spawner.enabled, "gerador parado no Game Over")
 	_check(not game.player.controls_enabled, "jogador congelado no Game Over")
 	_check(game.score >= 25, "pontuação final calculada (%d)" % game.score)
+	_check(game.score >= game.spawner.bonus_score, "pontuação final inclui bônus de quase colisão")
 	_check(SaveData.high_score == game.score, "recorde salvo ao fim da partida")
 	_check(game.game_over.new_record_label.visible, "aviso de novo recorde exibido")
 	_check(game.game_over.score_label.text.contains(str(game.score)), "Game Over mostra a pontuação final")
 	_check(game.hud.score_label.text.contains(str(game.score)), "HUD mostra a pontuação final")
 	_check(game.hud.best_label.text.contains("%06d" % game.score), "HUD atualizado com o recorde")
+	_check(game.shake_camera.is_shaking(), "colisão dispara tremor de tela")
+	_check(AudioManager.get_current_music() == &"", "música para no Game Over")
 
 	var saved_score: int = game.score
 	SaveData.high_score = 0
 	SaveData.load_data()
 	_check(SaveData.high_score == saved_score, "recorde persistido em disco")
+	_check(SaveData.has_seen_hint(SaveData.HINT_JUMP), "dica vista é persistida junto ao save")
 
 	game.player.freeze()
 	game._handle_key(KEY_SPACE)
 	_check(game.state == 1, "teclado de pulo não reinicia partida acidentalmente")
 
+	# Pausar e descarregar a cena não pode deixar a árvore pausada.
 	game.queue_free()
 	await get_tree().process_frame
 
 	SaveData.save_path = original_path
 	SaveData.high_score = original_score
+	SaveData.seen_hints = original_hints
 	_remove_file(GAME_SAVE_TEST_PATH)
+
+
+func _test_main_menu() -> void:
+	print("Integração do menu principal")
+	var menu: Node = preload("res://scenes/main_menu.tscn").instantiate()
+	add_child(menu)
+	await get_tree().process_frame
+	_check(not get_tree().paused, "menu principal garante árvore despausada")
+	_check(menu.runner.animation == &"run" and menu.runner.is_playing(), "personagem corre no menu")
+	_check(menu.start_button.visible, "botão JOGAR visível")
+	_check(AudioManager.get_current_music() == &"menu", "música do menu toca ao abrir o menu")
+	_check(SceneTransition._fade_rect != null, "transição de cena tem camada de fade")
+	_check(not SceneTransition.is_transitioning(), "transição começa ociosa")
+	menu.queue_free()
+	await get_tree().process_frame

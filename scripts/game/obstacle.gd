@@ -60,6 +60,7 @@ const TANK_TYPES := {
 
 var move_speed: float = 0.0
 var type_id: String = ""
+var near_miss_checked: bool = false
 var _hit_emitted: bool = false
 
 
@@ -73,6 +74,7 @@ func setup(obstacle_type: String, ground_y: float, start_x: float, speed: float)
 	move_speed = speed
 	position = Vector2(start_x, ground_y)
 	_hit_emitted = false
+	near_miss_checked = false
 
 	if STATIC_TYPES.has(obstacle_type):
 		_setup_static(STATIC_TYPES[obstacle_type])
@@ -150,6 +152,23 @@ func _set_collision_shape(size: Vector2, center: Vector2) -> void:
 	collision.shape = shape
 	collision.position = center
 	collision.disabled = false
+
+
+## Retângulos globais das hitboxes ativas (corpo e, no soldado pendurado,
+## também a corda). Usado para detectar quase colisões.
+func get_hit_rects() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	_append_shape_rect(rects, collision)
+	if not rope_collision.disabled:
+		_append_shape_rect(rects, rope_collision)
+	return rects
+
+
+func _append_shape_rect(rects: Array[Rect2], shape_node: CollisionShape2D) -> void:
+	var rect_shape := shape_node.shape as RectangleShape2D
+	if rect_shape == null or shape_node.disabled:
+		return
+	rects.append(Rect2(shape_node.global_position - rect_shape.size / 2.0, rect_shape.size))
 
 
 func _on_body_entered(body: Node2D) -> void:
