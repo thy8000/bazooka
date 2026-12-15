@@ -110,7 +110,7 @@ godot --headless --path . --script res://tools/generate_audio.gd
 godot --headless --path . --import
 ```
 
-Os arquivos são **provisórios**: podem ser substituídos por sons licenciados ou produzidos sob medida mantendo os mesmos nomes e caminhos (o `AudioManager` carrega por nome lógico; o loop das músicas é configurado em código usando a duração do stream).
+Os arquivos são **provisórios** e **equalizados na geração**: `tools/generate_audio.gd` normaliza cada faixa para RMS `0,15` com teto de pico `0,85` (todos os sons e músicas ficam com intensidade equivalente e sem saturação; pulo, dash e clique usam camadas triangulares/seno em vez de quadradas/serra para não soar estourados). Podem ser substituídos por sons licenciados ou produzidos sob medida mantendo os mesmos nomes e caminhos — nesse caso, equalize os novos arquivos também (o `AudioManager` usa `-4 dB` para SFX e `-12 dB` para música, sem overrides por som).
 
 ## Observações e pendências de arte
 

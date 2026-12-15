@@ -60,7 +60,7 @@ Deslizar para baixo no ar acelera a queda (dash) e já inicia o escorregão ao p
 
 ## Testes
 
-Os testes rodam sem interface gráfica. O `smoke_test` valida 301 verificações e cobre salvamento do recorde e dicas de tutorial (incluindo saves inválidos/corrompidos e escrita atômica), reconhecimento de swipe (`SwipeDetector`), áudio (`AudioManager`, incluindo volumes por som/faixa), movimentação do jogador, limites do dash, geometria dos obstáculos, tremor de tela, geração procedural, pausa, bônus de pulo (três faixas), quase colisão, tutorial contextual, transições e integração das cenas de jogo e menu. O `stress_test` simula 10 minutos de partida para verificar geração/liberação de obstáculos (8 verificações):
+Os testes rodam sem interface gráfica. O `smoke_test` valida 299 verificações e cobre salvamento do recorde e dicas de tutorial (incluindo saves inválidos/corrompidos e escrita atômica), reconhecimento de swipe (`SwipeDetector`), áudio (`AudioManager`, incluindo equalização de RMS e picos), movimentação do jogador, limites do dash, geometria dos obstáculos, tremor de tela, geração procedural, pausa, bônus de pulo (três faixas), quase colisão, tutorial contextual, transições e integração das cenas de jogo e menu. O `stress_test` simula 10 minutos de partida para verificar geração/liberação de obstáculos (8 verificações):
 
 ```bash
 godot --headless --path . res://tests/smoke_test.tscn

@@ -13,7 +13,12 @@ extends SceneTree
 const SAMPLE_RATE := 22050
 const SFX_DIR := "res://assets/audio/sfx"
 const MUSIC_DIR := "res://assets/audio/music"
+## Teto de pico para evitar clipping/saturação.
 const PEAK := 0.85
+## Alvo de RMS para todos os arquivos: equaliza a intensidade percebida entre
+## efeitos e músicas (antes cada faixa era normalizada só pelo pico, deixando
+## pulo/clique/novo recorde bem mais altos que os demais).
+const TARGET_RMS := 0.15
 
 ## Acordes usados nas músicas: nota do baixo e tríade (em MIDI).
 const CHORDS := {
@@ -71,8 +76,9 @@ func _new_track(seconds: float) -> PackedFloat32Array:
 func _make_jump() -> PackedFloat32Array:
 	var out := _new_track(0.2)
 	_add_tone(out, 0.0, 0.17, 300.0, 760.0, 0.55, "sine", 6.0)
-	_add_tone(out, 0.0, 0.13, 300.0, 760.0, 0.16, "square", 8.0)
-	_add_tone(out, 0.0, 0.1, 600.0, 1500.0, 0.12, "sine", 10.0)
+	# Camada triangular suave no lugar da quadrada (que soava estourada).
+	_add_tone(out, 0.0, 0.13, 300.0, 760.0, 0.12, "triangle", 8.0)
+	_add_tone(out, 0.0, 0.1, 600.0, 1500.0, 0.1, "sine", 10.0)
 	return out
 
 
@@ -85,8 +91,9 @@ func _make_slide() -> PackedFloat32Array:
 
 func _make_dash() -> PackedFloat32Array:
 	var out := _new_track(0.18)
-	_add_tone(out, 0.0, 0.15, 900.0, 170.0, 0.3, "saw", 7.0)
-	_add_noise(out, 0.0, 0.15, 0.4, 12.0, 0.25)
+	# Serra trocada por triangular para tirar o chiado áspero do dash.
+	_add_tone(out, 0.0, 0.15, 900.0, 170.0, 0.26, "triangle", 7.0)
+	_add_noise(out, 0.0, 0.15, 0.22, 12.0, 0.25)
 	return out
 
 
@@ -127,8 +134,9 @@ func _make_new_record() -> PackedFloat32Array:
 
 func _make_click() -> PackedFloat32Array:
 	var out := _new_track(0.08)
-	_add_tone(out, 0.0, 0.06, 950.0, 700.0, 0.35, "square", 18.0)
-	_add_tone(out, 0.0, 0.06, 950.0, 700.0, 0.25, "sine", 18.0)
+	# Clique mais suave: seno + triangular em vez de onda quadrada.
+	_add_tone(out, 0.0, 0.06, 950.0, 700.0, 0.3, "sine", 18.0)
+	_add_tone(out, 0.0, 0.06, 950.0, 700.0, 0.12, "triangle", 18.0)
 	return out
 
 
@@ -280,14 +288,26 @@ func _write_wav(path: String, samples: PackedFloat32Array) -> void:
 		push_error("Faixa vazia: %s" % path)
 		return
 	var max_abs := 0.0
+	var sum_sq := 0.0
 	for value in samples:
 		max_abs = maxf(max_abs, absf(value))
+		sum_sq += value * value
 	if max_abs <= 0.0:
 		push_error("Faixa silenciosa: %s" % path)
 		return
-	var gain := 1.0
-	if max_abs > PEAK:
-		gain = PEAK / max_abs
+	# Normaliza pelo RMS para equalizar a intensidade e depois respeita o teto
+	# de pico (se o teto limitar, a faixa fica um pouco abaixo do alvo, mas sem
+	# saturar).
+	var rms := sqrt(sum_sq / float(samples.size()))
+	if rms <= 0.000001:
+		push_error("Faixa silenciosa: %s" % path)
+		return
+	var gain := TARGET_RMS / rms
+	var peak_gain := PEAK / max_abs
+	if gain > peak_gain:
+		gain = peak_gain
+	var final_rms := rms * gain
+	var final_peak := max_abs * gain
 
 	var data_size := samples.size() * 2
 	var file := FileAccess.open(path, FileAccess.WRITE)
@@ -313,4 +333,4 @@ func _write_wav(path: String, samples: PackedFloat32Array) -> void:
 		file.store_16(pcm)
 	file.close()
 	var seconds := float(samples.size()) / SAMPLE_RATE
-	print("  -> %s (%.2f s, pico %.2f)" % [path, seconds, max_abs * gain])
+	print("  -> %s (%.2f s, pico %.2f, rms %.3f)" % [path, seconds, final_peak, final_rms])

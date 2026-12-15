@@ -135,9 +135,9 @@ Além da velocidade, a partir de `90 s` (`OVERTIME_START`):
 - **SFX:** pool fixo de 8 `AudioStreamPlayer` em round-robin (`play_sfx(nome, variação_de_pitch)`), sem alocar nós por som. Sons ausentes são ignorados sem erro.
 - **Música:** um `AudioStreamPlayer` dedicado com fade-in, loop contínuo (`AudioStreamWAV.LOOP_FORWARD`) e troca de faixa entre menu e corrida. `stop_music()` faz fade-out no Game Over; `play_music()` repetindo a faixa atual não reinicia.
 - **Botões:** `bind_button()` associa o som de clique a qualquer `BaseButton`.
-- **Volumes:** `SFX_VOLUME_DB`/`MUSIC_VOLUME_DB` são os padrões; `SFX_VOLUME_OVERRIDES`/`MUSIC_VOLUME_OVERRIDES` ajustam casos pontuais (pulo em `-20 dB`, dash em `-45 dB`, clique e quase/no limite em `-15 dB` para não estourar; música do menu em `-7 dB` para ficar audível como a da corrida). `get_sfx_volume_db()`/`get_music_volume_db()` expõem esses valores.
+- **Volumes:** todos os SFX usam o volume-base `SFX_VOLUME_DB = -4 dB` e todas as músicas usam `MUSIC_VOLUME_DB = -12 dB` (sem overrides por som). A equalização de intensidade é feita na origem: `tools/generate_audio.gd` normaliza cada WAV para o mesmo RMS (`0,15`) com teto de pico `0,85`, então pulo, dash, clique, músicas etc. soam em nível equivalente e sem saturar.
 - **Headless:** em testes/CI (`DisplayServer.get_name() == "headless"`) os streams são carregados e validados, mas a saída física não é iniciada (o driver Dummy segura playbacks em loop até o encerramento). O `_exit_tree` libera players e streams.
-- **Origem dos sons:** `tools/generate_audio.gd` sintetiza todos os arquivos de forma procedural e reproduzível; podem ser substituídos por sons licenciados mantendo os nomes.
+- **Origem dos sons:** `tools/generate_audio.gd` sintetiza todos os arquivos de forma procedural e reproduzível, normalizando todos pelo mesmo RMS (`0,15`) com teto de pico `0,85` para que soem equivalentes; podem ser substituídos por sons licenciados mantendo os nomes (desde que também estejam equalizados).
 
 ### Feedback visual, tátil e quase colisão
 
@@ -170,11 +170,11 @@ O caminho fica em uma variável (`save_path`) para permitir testes com arquivos 
 
 ### Testes
 
-`tests/smoke_test.gd` é uma cena headless que valida 301 verificações:
+`tests/smoke_test.gd` é uma cena headless que valida 299 verificações:
 
 - `SaveData`: novo recorde, empate/valor menor, persistência e recarga, rejeição de negativo, limite de sanidade, escrita atômica sem `.tmp` residual, tratamento de saves com tipo inválido, `NaN`, infinito, valor gigante e arquivo corrompido; dicas de tutorial (marcar, persistir, recarregar, ID desconhecido e valor inválido).
 - `SwipeDetector`: estado inativo/ativo, um ponteiro por vez, limiar mínimo, direção vertical/horizontal, uma ação por toque, soltura sem drag, cancelamento e ID de mouse.
-- `AudioManager`: todos os SFX e músicas carregados, loop da música, play/stop, troca de faixa, repetição sem reiniciar, efeito inexistente ignorado, pool de tamanho fixo e volumes por som/faixa (pulo, dash e clique reduzidos; menu mais alto que a corrida).
+- `AudioManager`: todos os SFX e músicas carregados, loop da música, play/stop, troca de faixa, repetição sem reiniciar, efeito inexistente ignorado, pool de tamanho fixo, volumes-base originais (`-4 dB`/`-12 dB`) e equalização dos 10 WAVs (RMS equivalente e pico sem saturação).
 - `Player`: pulo, bloqueio de pulo duplo, altura mínima, pouso, escorregão e troca de hitbox, `get_hit_rect()`, sinal de dash aéreo, queda acelerada, teto do dash aéreo repetido, preservação da altura ao mudar a linha do chão, `freeze()` e presença do `Fx`.
 - `Obstacle`: tipos, visuais, animações, `get_hit_rects()` (1 ou 2 hitboxes), geometria que garante que escorregar passa sob o pendurado, ficar em pé colide, o pulo cobre os tanques e a hitbox da corda derruba o jogador (teste funcional de colisão só com a corda).
 - `ScrollingBackground`: 6 camadas, primeiro plano mais rápido que o gameplay e ordem de `z_index` preservada mesmo com cópias extras na tela e após rolagem.

@@ -22,7 +22,7 @@ Objetivo: fazer o jogo "responder" melhor ao toque, com som, impacto visual, pau
   - `tools/generate_audio.gd` sintetiza WAVs 16-bit mono (22.050 Hz) de forma reproduzível, sem licenças de terceiros:
     - SFX: `jump`, `slide`, `dash`, `land`, `hit`, `near_miss`, `new_record`, `click`.
     - Músicas em loop: `menu_theme` e `run_theme`.
-  - Autoload `AudioManager` (`scripts/autoload/audio_manager.gd`): pool fixo de 8 `AudioStreamPlayer` para SFX, player dedicado para música com fade-in, troca de faixa sem estourar, pausa lógica no Game Over e som de clique nos botões. Volumes ajustáveis por som/faixa (`SFX_VOLUME_OVERRIDES`/`MUSIC_VOLUME_OVERRIDES`): pulo em `-20 dB`, dash em `-45 dB`, clique e quase/no limite em `-15 dB`, e música do menu mais alta que a da corrida.
+  - Autoload `AudioManager` (`scripts/autoload/audio_manager.gd`): pool fixo de 8 `AudioStreamPlayer` para SFX, player dedicado para música com fade-in, troca de faixa sem estourar, pausa lógica no Game Over e som de clique nos botões. Volumes-base iniciais (`-4 dB` para SFX, `-12 dB` para música, sem overrides); a equalização é feita no gerador, que normaliza todos os WAVs para o mesmo RMS (`0,15`) com teto de pico `0,85`.
   - Em execuções headless (testes/CI) os arquivos são carregados e validados, mas a saída física não é iniciada (o driver Dummy segura playbacks em loop até o encerramento).
   - Os arquivos podem ser substituídos por sons licenciados mantendo os mesmos nomes/caminhos.
 - [x] **Feedback visual e tátil**
@@ -71,7 +71,7 @@ Objetivo: fazer o jogo "responder" melhor ao toque, com som, impacto visual, pau
 
 ### Validação
 
-- `tests/smoke_test.tscn`: **301 verificações, 0 falhas** (eram 200), incluindo áudio e volumes, pausa, tutorial, bônus de pulo nas três faixas, quase colisão, tremor, transições de estado e menu.
+- `tests/smoke_test.tscn`: **299 verificações, 0 falhas** (eram 200), incluindo áudio equalizado, pausa, tutorial, bônus de pulo nas três faixas, quase colisão, tremor, transições de estado e menu.
 - `tests/stress_test.tscn`: **8 verificações, 0 falhas** (10 min simulados).
 - `main_menu.tscn` e `game.tscn` executados headless por 120/240 frames sem erros ou avisos.
 - Fluxo real de transição validado: menu → jogo → reload com fade, sem transição presa.

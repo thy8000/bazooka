@@ -5,6 +5,8 @@ extends Node
 ## - A música atual faz fade-in e troca de faixa sem estourar no ouvido.
 ## - Arquivos ausentes são ignorados com aviso, sem quebrar o gameplay
 ##   (os sons provisórios podem ser substituídos mantendo os mesmos nomes).
+##   Os WAVs gerados por `tools/generate_audio.gd` já vêm equalizados em RMS,
+##   então todos usam o mesmo volume-base (sem ajustes por som).
 ## - Em execuções headless (testes/CI) os streams são carregados e validados,
 ##   mas a saída física não é iniciada: o driver "Dummy" não tem saída de
 ##   áudio e segura playbacks em loop até o encerramento do processo.
@@ -33,18 +35,6 @@ const MUSIC_TRACKS := {
 const SFX_POOL_SIZE := 8
 const SFX_VOLUME_DB := -4.0
 const MUSIC_VOLUME_DB := -12.0
-## Ajustes pontuais de volume (dB) por som/faixa. Pulo, dash e clique
-## provisórios ficaram altos demais (estourados); a música do menu estava
-## mais baixa que a da corrida.
-const SFX_VOLUME_OVERRIDES := {
-	&"jump": -20.0,
-	&"dash": -45.0,
-	&"click": -15.0,
-	&"near_miss": -15.0,
-}
-const MUSIC_VOLUME_OVERRIDES := {
-	&"menu": -7.0,
-}
 const MUSIC_FADE_IN_TIME := 0.4
 const MUSIC_FADE_OUT_TIME := 0.35
 const MUSIC_FADED_DB := -45.0
@@ -117,7 +107,6 @@ func play_sfx(sound: StringName, pitch_variation: float = 0.0) -> bool:
 	var player: AudioStreamPlayer = _pick_sfx_player()
 	player.stream = stream
 	player.pitch_scale = 1.0 + (randf_range(-pitch_variation, pitch_variation) if pitch_variation > 0.0 else 0.0)
-	player.volume_db = get_sfx_volume_db(sound)
 	player.play()
 	return true
 
@@ -151,7 +140,7 @@ func play_music(track: StringName) -> bool:
 	_music_player.volume_db = MUSIC_FADED_DB
 	_music_player.play()
 	_music_tween = create_tween()
-	_music_tween.tween_property(_music_player, "volume_db", get_music_volume_db(track), MUSIC_FADE_IN_TIME)
+	_music_tween.tween_property(_music_player, "volume_db", MUSIC_VOLUME_DB, MUSIC_FADE_IN_TIME)
 	return true
 
 
@@ -166,16 +155,6 @@ func stop_music() -> void:
 	_music_tween = tween
 	tween.tween_property(_music_player, "volume_db", MUSIC_FADED_DB, MUSIC_FADE_OUT_TIME)
 	tween.tween_callback(_music_player.stop)
-
-
-## Volume (dB) usado para um efeito sonoro, considerando os ajustes pontuais.
-func get_sfx_volume_db(sound: StringName) -> float:
-	return float(SFX_VOLUME_OVERRIDES.get(sound, SFX_VOLUME_DB))
-
-
-## Volume (dB) usado para uma faixa de música, considerando os ajustes pontuais.
-func get_music_volume_db(track: StringName) -> float:
-	return float(MUSIC_VOLUME_OVERRIDES.get(track, MUSIC_VOLUME_DB))
 
 
 ## Associa o som de clique a um botão da interface.

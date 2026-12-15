@@ -218,34 +218,53 @@ func _test_audio_manager() -> void:
 	AudioManager.stop_music()
 	_check(AudioManager.get_current_music() == &"", "stop_music limpa a faixa atual")
 	_check(AudioManager._sfx_pool.size() == AudioManager.SFX_POOL_SIZE, "pool de efeitos tem tamanho fixo")
+
+	# Equalização: todos os WAVs gerados (SFX e músicas) devem ter o mesmo RMS e
+	# picos sem saturação, com o AudioManager usando os volumes-base originais.
+	# Lê os arquivos .wav direto (o Godot importa em QOA, então `stream.data`
+	# não contém o PCM original).
+	var wav_paths: Array[String] = []
+	for sound_name in AudioManager.SFX_TRACKS:
+		wav_paths.append(AudioManager.SFX_DIR + AudioManager.SFX_TRACKS[sound_name] + ".wav")
+	for track_name in AudioManager.MUSIC_TRACKS:
+		wav_paths.append(AudioManager.MUSIC_DIR + AudioManager.MUSIC_TRACKS[track_name] + ".wav")
+	var min_rms := INF
+	var max_rms := 0.0
+	var max_peak := 0.0
+	for wav_path in wav_paths:
+		var stats := _wav_rms_and_peak(wav_path)
+		min_rms = minf(min_rms, stats.rms)
+		max_rms = maxf(max_rms, stats.rms)
+		max_peak = maxf(max_peak, stats.peak)
+	_check(wav_paths.size() == 10, "todos os áudios carregados para equalização")
+	_check(min_rms > 0.14 and max_rms < 0.16, "áudios equalizados em RMS (%.3f–%.3f)" % [min_rms, max_rms])
+	_check(max_peak <= 0.851, "nenhum áudio satura (pico máx %.2f)" % max_peak)
 	_check(
-		AudioManager.get_sfx_volume_db(&"jump") < AudioManager.get_sfx_volume_db(&"slide"),
-		"pulo tem volume reduzido em relação aos outros efeitos"
+		is_equal_approx(AudioManager._sfx_pool[0].volume_db, AudioManager.SFX_VOLUME_DB),
+		"pool de efeitos usa o volume padrão inicial (-4 dB)"
 	)
 	_check(
-		AudioManager.get_sfx_volume_db(&"dash") < AudioManager.get_sfx_volume_db(&"slide"),
-		"dash tem volume reduzido em relação aos outros efeitos"
+		is_equal_approx(AudioManager._music_player.volume_db, AudioManager.MUSIC_VOLUME_DB),
+		"música usa o volume padrão inicial (-12 dB)"
 	)
-	_check(
-		AudioManager.get_sfx_volume_db(&"click") < AudioManager.get_sfx_volume_db(&"slide"),
-		"clique tem volume reduzido em relação aos outros efeitos"
-	)
-	_check(
-		AudioManager.get_sfx_volume_db(&"near_miss") < AudioManager.get_sfx_volume_db(&"slide"),
-		"quase/no limite tem volume reduzido em relação aos outros efeitos"
-	)
-	_check(
-		AudioManager.get_sfx_volume_db(&"slide") == AudioManager.SFX_VOLUME_DB,
-		"efeitos sem ajuste usam o volume padrão"
-	)
-	_check(
-		AudioManager.get_music_volume_db(&"menu") > AudioManager.get_music_volume_db(&"run"),
-		"música do menu tem volume maior que a da corrida"
-	)
-	_check(
-		AudioManager.get_music_volume_db(&"run") == AudioManager.MUSIC_VOLUME_DB,
-		"faixa sem ajuste usa o volume padrão de música"
-	)
+
+
+func _wav_rms_and_peak(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {"rms": 0.0, "peak": 0.0}
+	var bytes := FileAccess.get_file_as_bytes(path)
+	if bytes.size() <= 44:
+		return {"rms": 0.0, "peak": 0.0}
+	var data := bytes.slice(44)
+	var count := data.size() / 2
+	var sum_sq := 0.0
+	var peak := 0.0
+	for i in count:
+		var sample := data.decode_s16(i * 2) / 32768.0
+		sum_sq += sample * sample
+		peak = maxf(peak, absf(sample))
+	var rms := sqrt(sum_sq / float(count)) if count > 0 else 0.0
+	return {"rms": rms, "peak": peak}
 
 
 func _test_player() -> void:
