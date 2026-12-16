@@ -83,11 +83,6 @@ func tracks(pointer_id: int) -> bool:
 	return _active and _pointer_id == pointer_id
 
 
-## ID do ponteiro ativo, ou `NO_POINTER_ID` se nenhum.
-func get_pointer_id() -> int:
-	return _pointer_id
-
-
 ## Converte um deslocamento já validado em ação. Gestos horizontais não agem.
 func _action_from_delta(delta: Vector2) -> Action:
 	if absf(delta.y) < absf(delta.x):

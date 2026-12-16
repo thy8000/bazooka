@@ -2,6 +2,11 @@ extends Node
 ## Armazena dados persistentes locais do jogo: recorde e dicas de tutorial
 ## já exibidas.
 ##
+## Fronteira de confiança: o save é local, em texto claro e editável de
+## propósito para um jogo offline — a validação de tipo/faixa é sanidade
+## contra corrupção, não integridade. Nunca usar este arquivo como fonte
+## autoritativa de placar online ou economia sem validação no servidor.
+##
 ## Autoload registrado em project.godot como "SaveData".
 
 const DEFAULT_SAVE_PATH := "user://save.cfg"

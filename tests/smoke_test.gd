@@ -16,6 +16,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_test_save_data()
 	_test_swipe_detector()
+	_test_pass_bonus()
 	_test_audio_manager()
 	await _test_player()
 	await _test_obstacles()
@@ -195,6 +196,50 @@ func _test_swipe_detector() -> void:
 	swipe.cancel()
 
 
+func _test_pass_bonus() -> void:
+	print("PassBonus")
+	_check(
+		is_equal_approx(PassBonus.vertical_gap(Rect2(0.0, 100.0, 10.0, 10.0), Rect2(0.0, 130.0, 10.0, 10.0)), 20.0),
+		"folga vertical entre retângulos separados"
+	)
+	_check(
+		is_equal_approx(PassBonus.vertical_gap(Rect2(0.0, 130.0, 10.0, 10.0), Rect2(0.0, 100.0, 10.0, 10.0)), 20.0),
+		"folga vertical é simétrica"
+	)
+	_check(
+		is_equal_approx(PassBonus.vertical_gap(Rect2(0.0, 100.0, 10.0, 10.0), Rect2(0.0, 105.0, 10.0, 10.0)), 0.0),
+		"sobreposição vertical tem folga zero"
+	)
+	var near_result := PassBonus.evaluate(PassBonus.JUMP_NEAR_GAP, false)
+	_check(
+		int(near_result.get("points")) == PassBonus.JUMP_BONUS_NEAR and bool(near_result.get("play_sound")),
+		"folga no limite do pulo rende bônus máximo com som"
+	)
+	_check(
+		int(PassBonus.evaluate(PassBonus.JUMP_NEAR_GAP + 1.0, false).get("points")) == PassBonus.JUMP_BONUS_MEDIUM,
+		"logo acima do limite cai para a faixa apertada"
+	)
+	_check(
+		int(PassBonus.evaluate(PassBonus.JUMP_MEDIUM_GAP, false).get("points")) == PassBonus.JUMP_BONUS_MEDIUM,
+		"limite superior da faixa apertada"
+	)
+	var long_result := PassBonus.evaluate(PassBonus.JUMP_MEDIUM_GAP + 1.0, false)
+	_check(
+		int(long_result.get("points")) == PassBonus.JUMP_BONUS_LONG and not bool(long_result.get("play_sound")),
+		"folga grande rende bônus seguro sem som"
+	)
+	_check(
+		int(PassBonus.evaluate(PassBonus.SLIDE_NEAR_MISS_GAP, true).get("points")) == PassBonus.SLIDE_NEAR_MISS_BONUS,
+		"escorregão raspando rende quase colisão"
+	)
+	_check(
+		int(PassBonus.evaluate(PassBonus.SLIDE_NEAR_MISS_GAP + 1.0, true).get("points")) == 0,
+		"escorregão com folga maior não rende quase colisão"
+	)
+	_check(int(PassBonus.evaluate(0.0, false).get("points")) == 0, "folga zero (colisão) não rende bônus")
+	_check(int(PassBonus.evaluate(INF, false).get("points")) == 0, "folga infinita não avaliada rende zero")
+
+
 func _test_audio_manager() -> void:
 	print("AudioManager")
 	for sound_name in [&"jump", &"slide", &"dash", &"land", &"hit", &"near_miss", &"new_record", &"click"]:
@@ -203,11 +248,7 @@ func _test_audio_manager() -> void:
 		AudioManager.has_music(&"menu") and AudioManager.has_music(&"run"),
 		"músicas de menu e corrida disponíveis"
 	)
-	var run_stream: AudioStreamWAV = AudioManager._music_streams.get(&"run")
-	_check(
-		run_stream != null and run_stream.loop_mode == AudioStreamWAV.LOOP_FORWARD and run_stream.loop_end > 0,
-		"música de corrida configurada em loop"
-	)
+	_check(AudioManager.has_music_loop(&"run"), "música de corrida configurada em loop")
 	_check(AudioManager.play_sfx(&"click"), "tocar efeito existente retorna true")
 	_check(not AudioManager.play_sfx(&"nao_existe"), "efeito inexistente é ignorado sem erro")
 	_check(AudioManager.play_music(&"menu"), "música do menu inicia")
@@ -551,6 +592,25 @@ func _test_fx() -> void:
 	shake.queue_free()
 	await get_tree().process_frame
 
+	print("PlayerFx")
+	var fx_player: Player = preload("res://scenes/prefabs/player.tscn").instantiate()
+	add_child(fx_player)
+	fx_player.position = Vector2(205.0, 602.0)
+	fx_player.set_ground_y(602.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var fx: Node = fx_player.get_node("Fx")
+	_check(
+		fx.get("_burst_dust") != null and fx.get("_run_dust") != null,
+		"poeira de rajada e trilha de corrida criadas"
+	)
+	fx._process(0.016)
+	_check(fx.get("_run_dust").emitting, "trilha de corrida emite enquanto corre no chão")
+	fx_player.jump()
+	_check(fx.get("_burst_dust").emitting, "pulo dispara rajada de poeira")
+	fx_player.queue_free()
+	await get_tree().process_frame
+
 
 func _test_spawner() -> void:
 	print("ObstacleSpawner")
@@ -561,7 +621,7 @@ func _test_spawner() -> void:
 	add_child(spawner)
 	spawner.set_physics_process(false)
 	spawner.start(root, 602.0, 1280.0)
-	spawner._rng.seed = 4242
+	spawner.seed_rng(4242)
 
 	_check(spawner.enabled, "gerador ativo após start")
 	_check(is_equal_approx(spawner.current_speed, spawner.BASE_SPEED), "velocidade inicial correta")
@@ -578,7 +638,7 @@ func _test_spawner() -> void:
 	_check(spawner.get_score() == distance_score + 25, "bônus (quase colisão) soma à pontuação")
 	spawner.add_bonus_points(-10)
 	spawner.add_bonus_points(0)
-	_check(spawner.bonus_score == 25, "bônus não positivo é ignorado")
+	_check(spawner.get_bonus_score() == 25, "bônus não positivo é ignorado")
 	spawner.bonus_score = 0
 	_check(spawner.current_speed > spawner.BASE_SPEED, "velocidade aumenta com o tempo")
 	_check(spawner.current_speed <= spawner.MAX_SPEED + 0.01, "velocidade respeita a primeira rampa")
@@ -769,7 +829,7 @@ func _test_spawner() -> void:
 	add_child(early_spawner)
 	early_spawner.set_physics_process(false)
 	early_spawner.start(early_root, 602.0, 1280.0)
-	early_spawner._rng.seed = 1234
+	early_spawner.seed_rng(1234)
 	early_spawner.elapsed = 60.0
 	early_spawner.current_speed = early_spawner._speed_at(early_spawner.elapsed)
 	for i in 40:
@@ -788,7 +848,7 @@ func _test_spawner() -> void:
 	add_child(overtime_spawner)
 	overtime_spawner.set_physics_process(false)
 	overtime_spawner.start(overtime_root, 602.0, 1280.0)
-	overtime_spawner._rng.seed = 4321
+	overtime_spawner.seed_rng(4321)
 	overtime_spawner.elapsed = spawner.OVERTIME_START + 600.0
 	overtime_spawner.current_speed = overtime_spawner._speed_at(overtime_spawner.elapsed)
 	overtime_spawner.distance = 999999.0
@@ -864,7 +924,7 @@ func _test_spawner() -> void:
 	add_child(pre_spawner)
 	pre_spawner.set_physics_process(false)
 	pre_spawner.start(pre_root, 602.0, 1280.0)
-	pre_spawner._rng.seed = 777
+	pre_spawner.seed_rng(777)
 	pre_spawner.elapsed = 40.0
 	pre_spawner.distance = 999999.0
 	for i in 300:
@@ -878,7 +938,7 @@ func _test_spawner() -> void:
 	add_child(late_spawner)
 	late_spawner.set_physics_process(false)
 	late_spawner.start(late_root, 602.0, 1280.0)
-	late_spawner._rng.seed = 777
+	late_spawner.seed_rng(777)
 	late_spawner.elapsed = spawner.OVERTIME_START + 600.0
 	late_spawner.distance = 999999.0
 	for i in 300:
@@ -949,6 +1009,36 @@ func _test_game_integration() -> void:
 		"retomar fecha o painel e volta a jogar"
 	)
 
+	# Sinais e teclado do próprio menu de pausa retomam a partida.
+	game.hud.pause_button.pressed.emit()
+	game.pause_menu.resume_button.pressed.emit()
+	_check(
+		game.state == game.State.PLAYING and not get_tree().paused and not game.pause_menu.visible,
+		"botão Continuar do menu de pausa retoma a partida"
+	)
+	game.hud.pause_button.pressed.emit()
+	var escape_event := InputEventKey.new()
+	escape_event.keycode = KEY_ESCAPE
+	escape_event.pressed = true
+	game.pause_menu._unhandled_input(escape_event)
+	_check(
+		game.state == game.State.PLAYING and not get_tree().paused,
+		"Esc no menu de pausa retoma a partida"
+	)
+
+	# Guarda da auditoria: resume durante a saída (reiniciar/menu em transição)
+	# não pode recolocar a partida em PLAYING atrás do fade.
+	game.hud.pause_button.pressed.emit()
+	game._leaving = true
+	game.resume()
+	_check(
+		game.state == game.State.PAUSED and get_tree().paused and game.pause_menu.visible,
+		"resume é ignorado enquanto a saída está em andamento"
+	)
+	game._leaving = false
+	game.resume()
+	_check(game.state == game.State.PLAYING and not get_tree().paused, "resume volta a funcionar após a saída ser cancelada")
+
 	# Perda de foco no meio de um toque cancela o gesto e pausa automaticamente.
 	game._begin_pointer(Vector2(400.0, 300.0), 3)
 	_check(game._swipe.is_active(), "toque é registrado")
@@ -973,19 +1063,19 @@ func _test_game_integration() -> void:
 	# quando o obstáculo termina de passar.
 	var obstacle_scene: PackedScene = preload("res://scenes/prefabs/obstacle.tscn")
 	var jump_cases := [
-		{"altitude": 50.0, "tier": game.JUMP_BONUS_NEAR, "label": game.JUMP_LABEL_NEAR, "name": "no limite"},
-		{"altitude": 24.0 + 85.0, "tier": game.JUMP_BONUS_MEDIUM, "label": game.JUMP_LABEL_MEDIUM, "name": "apertado"},
-		{"altitude": 24.0 + 150.0, "tier": game.JUMP_BONUS_LONG, "label": game.JUMP_LABEL_LONG, "name": "seguro"},
+		{"altitude": 50.0, "tier": PassBonus.JUMP_BONUS_NEAR, "label": PassBonus.JUMP_LABEL_NEAR, "name": "no limite"},
+		{"altitude": 24.0 + 85.0, "tier": PassBonus.JUMP_BONUS_MEDIUM, "label": PassBonus.JUMP_LABEL_MEDIUM, "name": "apertado"},
+		{"altitude": 24.0 + 150.0, "tier": PassBonus.JUMP_BONUS_LONG, "label": PassBonus.JUMP_LABEL_LONG, "name": "seguro"},
 	]
 	for jump_case in jump_cases:
 		var jump_rock: Obstacle = obstacle_scene.instantiate()
 		game.obstacles_root.add_child(jump_rock)
 		jump_rock.setup(ObstacleTypes.ROCK_A, game._ground_y, game.player.position.x + 80.0, 0.0)
 		game.player.position.y = game._ground_y - jump_case.altitude
-		var jump_bonus_before: int = game.spawner.bonus_score
+		var jump_bonus_before: int = game.spawner.get_bonus_score()
 		game._check_obstacle_passes()
 		_check(
-			game.spawner.bonus_score == jump_bonus_before,
+			game.spawner.get_bonus_score() == jump_bonus_before,
 			"pulo %s ainda não pontua antes da sobreposição" % jump_case.name
 		)
 		jump_rock.position.x = game.player.position.x
@@ -996,17 +1086,17 @@ func _test_game_integration() -> void:
 		jump_rock.position.x = game.player.position.x - 80.0
 		game._check_obstacle_passes()
 		_check(
-			game.spawner.bonus_score == jump_bonus_before + jump_case.tier,
+			game.spawner.get_bonus_score() == jump_bonus_before + jump_case.tier,
 			"pulo %s concede +%d pontos" % [jump_case.name, jump_case.tier]
 		)
-		_check(jump_rock.pass_checked, "passagem do pulo %s avaliada uma vez" % jump_case.name)
+		_check(jump_rock.is_pass_checked(), "passagem do pulo %s avaliada uma vez" % jump_case.name)
 		_check(
 			game.hud.bonus_label.visible and game.hud.bonus_label.text.contains(jump_case.label),
 			"HUD mostra aviso do pulo %s" % jump_case.name
 		)
 		game._check_obstacle_passes()
 		_check(
-			game.spawner.bonus_score == jump_bonus_before + jump_case.tier,
+			game.spawner.get_bonus_score() == jump_bonus_before + jump_case.tier,
 			"pulo %s não pontua duas vezes" % jump_case.name
 		)
 		jump_rock.queue_free()
@@ -1018,10 +1108,10 @@ func _test_game_integration() -> void:
 	var passed_rock: Obstacle = obstacle_scene.instantiate()
 	game.obstacles_root.add_child(passed_rock)
 	passed_rock.setup(ObstacleTypes.ROCK_A, game._ground_y, game.player.position.x - 55.0, 0.0)
-	var fallback_before: int = game.spawner.bonus_score
+	var fallback_before: int = game.spawner.get_bonus_score()
 	game._check_obstacle_passes()
 	_check(
-		game.spawner.bonus_score == fallback_before + game.JUMP_BONUS_NEAR,
+		game.spawner.get_bonus_score() == fallback_before + PassBonus.JUMP_BONUS_NEAR,
 		"passagem não amostrada usa a folga no instante da passagem"
 	)
 	passed_rock.queue_free()
@@ -1033,29 +1123,44 @@ func _test_game_integration() -> void:
 	hanging.setup(ObstacleTypes.HANGING, game._ground_y, game.player.position.x + 80.0, 0.0)
 	game.player.reset_state()
 	game.player.slide()
-	var slide_bonus_before: int = game.spawner.bonus_score
+	var slide_bonus_before: int = game.spawner.get_bonus_score()
 	game._check_obstacle_passes()
 	hanging.position.x = game.player.position.x
 	game._check_obstacle_passes()
 	hanging.position.x = game.player.position.x - 80.0
 	game._check_obstacle_passes()
 	_check(
-		game.spawner.bonus_score == slide_bonus_before + game.SLIDE_NEAR_MISS_BONUS,
+		game.spawner.get_bonus_score() == slide_bonus_before + PassBonus.SLIDE_NEAR_MISS_BONUS,
 		"escorregão raspando concede bônus de quase colisão"
 	)
-	_check(hanging.pass_checked, "quase colisão de escorregão é contada uma vez por obstáculo")
+	_check(hanging.is_pass_checked(), "quase colisão de escorregão é contada uma vez por obstáculo")
 	_check(
-		game.hud.bonus_label.visible and game.hud.bonus_label.text.contains(game.SLIDE_NEAR_MISS_LABEL),
+		game.hud.bonus_label.visible and game.hud.bonus_label.text.contains(PassBonus.SLIDE_NEAR_MISS_LABEL),
 		"HUD mostra aviso de quase colisão"
 	)
 	game._check_obstacle_passes()
 	_check(
-		game.spawner.bonus_score == slide_bonus_before + game.SLIDE_NEAR_MISS_BONUS,
+		game.spawner.get_bonus_score() == slide_bonus_before + PassBonus.SLIDE_NEAR_MISS_BONUS,
 		"mesmo obstáculo de escorregão não concede bônus duas vezes"
 	)
 	hanging.queue_free()
 	game.player.reset_state()
 	game.player.position.y = game._ground_y
+
+	# Tunneling: a 10.000 px/s o atirador salta sobre o jogador em um único
+	# passo de física; o retângulo varrido precisa contar a colisão uma vez.
+	var tunnel_hits := [0]
+	var tunnel_rock: Obstacle = obstacle_scene.instantiate()
+	game.obstacles_root.add_child(tunnel_rock)
+	tunnel_rock.setup(ObstacleTypes.SHOOTER, game._ground_y, game.player.position.x + 40.0, 10000.0)
+	tunnel_rock.player_hit.connect(func() -> void: tunnel_hits[0] += 1)
+	tunnel_rock._physics_process(0.1)
+	game._check_obstacle_passes()
+	_check(tunnel_hits[0] == 1, "obstáculo em alta velocidade não atravessa o jogador (tunneling)")
+	game._check_obstacle_passes()
+	_check(tunnel_hits[0] == 1, "colisão varrida é emitida uma única vez")
+	tunnel_rock.queue_free()
+	await get_tree().process_frame
 
 	# Simula distância e posiciona uma rocha sobre o jogador.
 	game.spawner.distance = 500.0
@@ -1072,7 +1177,7 @@ func _test_game_integration() -> void:
 	_check(not game.spawner.enabled, "gerador parado no Game Over")
 	_check(not game.player.controls_enabled, "jogador congelado no Game Over")
 	_check(game.score >= 25, "pontuação final calculada (%d)" % game.score)
-	_check(game.score >= game.spawner.bonus_score, "pontuação final inclui bônus de pulo e quase colisão")
+	_check(game.score >= game.spawner.get_bonus_score(), "pontuação final inclui bônus de pulo e quase colisão")
 	_check(SaveData.high_score == game.score, "recorde salvo ao fim da partida")
 	_check(game.game_over.new_record_label.visible, "aviso de novo recorde exibido")
 	_check(game.game_over.score_label.text.contains(str(game.score)), "Game Over mostra a pontuação final")
@@ -1112,5 +1217,20 @@ func _test_main_menu() -> void:
 	_check(AudioManager.get_current_music() == &"menu", "música do menu toca ao abrir o menu")
 	_check(SceneTransition._fade_rect != null, "transição de cena tem camada de fade")
 	_check(not SceneTransition.is_transitioning(), "transição começa ociosa")
+
+	# Caminho inválido emite falha sem travar; pedido durante transição é ignorado.
+	# (A troca válida em si é validada fora da suíte: trocar de cena aqui
+	# substituiria a própria cena de testes antes do resumo final.)
+	var transition_failures := [0]
+	var failure_handler := func() -> void: transition_failures[0] += 1
+	SceneTransition.transition_failed.connect(failure_handler)
+	SceneTransition.change_scene("res://cena_inexistente.tscn")
+	_check(transition_failures[0] == 1, "caminho inválido emite transition_failed")
+	_check(not SceneTransition.is_transitioning(), "caminho inválido não trava a transição")
+	SceneTransition._transitioning = true
+	SceneTransition.change_scene(GameConfig.SCENE_GAME)
+	_check(transition_failures[0] == 1, "pedido durante transição em andamento é ignorado")
+	SceneTransition._transitioning = false
+	SceneTransition.transition_failed.disconnect(failure_handler)
 	menu.queue_free()
 	await get_tree().process_frame

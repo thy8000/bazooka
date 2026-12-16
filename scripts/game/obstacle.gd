@@ -60,6 +60,10 @@ const TANK_TYPES := {
 
 var move_speed: float = 0.0
 var type_id: String = ""
+## Posição X no passo anterior de física. Usada para montar o retângulo
+## varrido e não deixar obstáculos em alta velocidade saltarem sobre o
+## jogador sem nunca sobrepor a hitbox num passo amostrado (tunneling).
+var prev_position_x: float = 0.0
 ## Indica que a passagem pelo jogador já foi avaliada (bônus contado uma vez).
 var pass_checked: bool = false
 ## Menor folga vertical (px) entre as hitboxes enquanto o obstáculo passava
@@ -77,6 +81,7 @@ func setup(obstacle_type: String, ground_y: float, start_x: float, speed: float)
 	type_id = obstacle_type
 	move_speed = speed
 	position = Vector2(start_x, ground_y)
+	prev_position_x = start_x
 	_hit_emitted = false
 	pass_checked = false
 	pass_min_gap = INF
@@ -93,6 +98,7 @@ func setup(obstacle_type: String, ground_y: float, start_x: float, speed: float)
 
 
 func _physics_process(delta: float) -> void:
+	prev_position_x = position.x
 	if move_speed > 0.0:
 		position.x -= move_speed * delta
 	if position.x < DESPAWN_X:
@@ -159,6 +165,32 @@ func _set_collision_shape(size: Vector2, center: Vector2) -> void:
 	collision.disabled = false
 
 
+## Registra uma folga vertical observada durante a passagem (mantém a menor).
+func record_pass_gap(gap: float) -> void:
+	pass_min_gap = minf(pass_min_gap, gap)
+
+
+## Verdadeiro se a passagem pelo jogador já foi avaliada.
+func is_pass_checked() -> bool:
+	return pass_checked
+
+
+## Encerra a avaliação da passagem e devolve a menor folga registrada,
+## marcando o obstáculo como já avaliado (bônus contado uma vez).
+func consume_pass() -> float:
+	pass_checked = true
+	return pass_min_gap
+
+
+## Tenta emitir o acerto no jogador uma única vez. Retorna true se emitiu.
+func try_hit() -> bool:
+	if _hit_emitted:
+		return false
+	_hit_emitted = true
+	player_hit.emit()
+	return true
+
+
 ## Retângulos globais das hitboxes ativas (corpo e, no soldado pendurado,
 ## também a corda). Usado para detectar quase colisões.
 func get_hit_rects() -> Array[Rect2]:
@@ -176,9 +208,22 @@ func _append_shape_rect(rects: Array[Rect2], shape_node: CollisionShape2D) -> vo
 	rects.append(Rect2(shape_node.global_position - rect_shape.size / 2.0, rect_shape.size))
 
 
+## Retângulos varridos: cada hitbox esticada do passo anterior até o atual.
+## Em velocidades altas o obstáculo pode cruzar o jogador inteiro entre dois
+## passos; cruzar este retângulo conta como colisão (ver `try_hit`).
+func get_swept_hit_rects() -> Array[Rect2]:
+	var swept: Array[Rect2] = []
+	var delta_x := prev_position_x - position.x
+	if is_zero_approx(delta_x):
+		return get_hit_rects()
+	for rect in get_hit_rects():
+		var prev_left := rect.position.x + delta_x
+		var swept_x := minf(rect.position.x, prev_left)
+		var swept_width := rect.size.x + absf(delta_x)
+		swept.append(Rect2(Vector2(swept_x, rect.position.y), Vector2(swept_width, rect.size.y)))
+	return swept
+
+
 func _on_body_entered(body: Node2D) -> void:
-	if _hit_emitted:
-		return
 	if body is Player:
-		_hit_emitted = true
-		player_hit.emit()
+		try_hit()

@@ -53,26 +53,29 @@ func reload_scene() -> void:
 
 
 func _perform_change(path: String) -> void:
-	_transitioning = true
-	_fade_rect.mouse_filter = Control.MOUSE_FILTER_STOP
-	await _fade_out()
-
-	var err := get_tree().change_scene_to_file(path)
-	if err != OK:
-		push_error("Não foi possível abrir a cena %s (erro %d)." % [path, err])
-		await _recover_from_failure()
-		return
-	await _fade_in()
+	_perform_transition(
+		get_tree().change_scene_to_file.bind(path),
+		"Não foi possível abrir a cena %s (erro %%d)." % path
+	)
 
 
 func _perform_reload() -> void:
+	_perform_transition(
+		get_tree().reload_current_scene,
+		"Não foi possível reiniciar a cena (erro %d)."
+	)
+
+
+## Esqueleto comum das transições: escurece, executa a ação, clareia de volta.
+## `action.call()` deve retornar um `Error`; `failure_message` contém `%d`.
+func _perform_transition(action: Callable, failure_message: String) -> void:
 	_transitioning = true
 	_fade_rect.mouse_filter = Control.MOUSE_FILTER_STOP
 	await _fade_out()
 
-	var err := get_tree().reload_current_scene()
+	var err := int(action.call())
 	if err != OK:
-		push_error("Não foi possível reiniciar a cena (erro %d)." % err)
+		push_error(failure_message % err)
 		await _recover_from_failure()
 		return
 	await _fade_in()

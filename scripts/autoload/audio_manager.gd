@@ -176,6 +176,12 @@ func has_music(track: StringName) -> bool:
 	return _music_streams.has(track)
 
 
+## Verdadeiro se a faixa existe e está configurada em loop contínuo.
+func has_music_loop(track: StringName) -> bool:
+	var stream := _music_streams.get(track) as AudioStreamWAV
+	return stream != null and stream.loop_mode == AudioStreamWAV.LOOP_FORWARD and stream.loop_end > 0
+
+
 func _exit_tree() -> void:
 	# Libera streams e players no encerramento para não deixar áudio pendurado.
 	if _music_tween != null and _music_tween.is_valid():

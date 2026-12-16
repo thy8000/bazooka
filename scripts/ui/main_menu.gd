@@ -17,7 +17,7 @@ func _ready() -> void:
 	AudioManager.bind_button(start_button)
 	start_button.pressed.connect(_on_start_pressed)
 	SceneTransition.transition_failed.connect(_on_transition_failed)
-	high_score_label.text = "RECORDE  %06d" % SaveData.high_score
+	high_score_label.text = "RECORDE  %s" % GameConfig.format_score(SaveData.high_score)
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 	runner.play(&"run")

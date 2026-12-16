@@ -146,6 +146,21 @@ func add_bonus_points(points: int) -> void:
 		bonus_score += points
 
 
+## Bônus acumulados na corrida (leitura pública; escrita só via `add_bonus_points`).
+func get_bonus_score() -> int:
+	return bonus_score
+
+
+## Tempo de corrida em segundos (leitura pública).
+func get_elapsed() -> float:
+	return elapsed
+
+
+## Fixa a semente do gerador (testes determinísticos, sem acessar o RNG interno).
+func seed_rng(seed_value: int) -> void:
+	_rng.seed = seed_value
+
+
 func _physics_process(delta: float) -> void:
 	if not enabled:
 		return

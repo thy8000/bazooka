@@ -53,14 +53,15 @@ godot --headless --path . --import   # reimporta os assets
 | Pular | Deslizar para cima | `Espaço`, `W` ou `↑` |
 | Escorregar | Deslizar para baixo | `S` ou `↓` |
 | Pausar / retomar | Botão `II` no HUD; **Continuar** no menu de pausa | `Esc` ou `P` |
-| Reiniciar (Game Over/Pausa) | Botão **Jogar Novamente** / **Reiniciar** | `R` ou `Enter` |
+| Reiniciar (Game Over) | Botão **Jogar Novamente** | `R` (ou `Enter` no botão focado) |
+| Reiniciar (Pausa) | Botão **Reiniciar** no menu de pausa | Somente pelo botão (`Esc`/`P` apenas continua) |
 | Voltar ao menu (Game Over/Pausa) | Botão **Menu Principal** | `Esc` |
 
 Deslizar para baixo no ar acelera a queda (dash) e já inicia o escorregão ao pousar. Perder o foco do app durante a partida pausa automaticamente. Cada pulo rende bônus conforme a menor folga vertical durante a passagem: **PULO SEGURO** +5 (mais de 110 px), **PULO APERTADO** +15 (61–110 px) ou **PULO NO LIMITE!** +30 (até 60 px). Escorregar raspando sob o soldado pendurado rende **QUASE!** +10.
 
 ## Testes
 
-Os testes rodam sem interface gráfica. O `smoke_test` valida 299 verificações e cobre salvamento do recorde e dicas de tutorial (incluindo saves inválidos/corrompidos e escrita atômica), reconhecimento de swipe (`SwipeDetector`), áudio (`AudioManager`, incluindo equalização de RMS e picos), movimentação do jogador, limites do dash, geometria dos obstáculos, tremor de tela, geração procedural, pausa, bônus de pulo (três faixas), quase colisão, tutorial contextual, transições e integração das cenas de jogo e menu. O `stress_test` simula 10 minutos de partida para verificar geração/liberação de obstáculos (8 verificações):
+Os testes rodam sem interface gráfica. O `smoke_test` valida 322 verificações e cobre salvamento do recorde e dicas de tutorial (incluindo saves inválidos/corrompidos e escrita atômica), reconhecimento de swipe (`SwipeDetector`), cálculo puro de bônus (`PassBonus`), áudio (`AudioManager`, incluindo equalização de RMS e picos), movimentação do jogador, limites do dash, geometria dos obstáculos, tremor de tela, geração procedural, pausa (botão, `Esc` e guarda de transição), bônus de pulo (três faixas), quase colisão, tunneling em alta velocidade, tutorial contextual, partículas (`PlayerFx`), caminho inválido/guarda de `SceneTransition` e integração das cenas de jogo e menu. O `stress_test` simula 10 minutos de partida para verificar geração/liberação de obstáculos (8 verificações):
 
 ```bash
 godot --headless --path . res://tests/smoke_test.tscn

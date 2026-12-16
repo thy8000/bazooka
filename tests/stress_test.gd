@@ -51,7 +51,7 @@ func _run_stress() -> void:
 	add_child(spawner)
 	spawner.set_physics_process(false)
 	spawner.start(root, ground_y, 1280.0)
-	spawner._rng.seed = 2026
+	spawner.seed_rng(2026)
 	spawner.distance = 999999.0
 
 	var total_steps := int(SIM_DURATION / STEP)

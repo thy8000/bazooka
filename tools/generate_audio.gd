@@ -34,40 +34,59 @@ const CHORDS := {
 }
 
 var _rng := RandomNumberGenerator.new()
+var _failures: int = 0
 
 
 func _init() -> void:
 	_rng.seed = 20261215
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SFX_DIR))
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(MUSIC_DIR))
+	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SFX_DIR)) != OK:
+		push_error("Não foi possível criar %s" % SFX_DIR)
+		_failures += 1
+	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(MUSIC_DIR)) != OK:
+		push_error("Não foi possível criar %s" % MUSIC_DIR)
+		_failures += 1
 	_generate_sfx()
 	_generate_music()
+	if _failures > 0:
+		push_error("Geração de áudio concluída com %d falha(s)." % _failures)
+		quit(1)
+		return
 	print("Áudio gerado com sucesso.")
 	quit(0)
 
 
 func _generate_sfx() -> void:
-	_write_wav("%s/jump.wav" % SFX_DIR, _make_jump())
-	_write_wav("%s/slide.wav" % SFX_DIR, _make_slide())
-	_write_wav("%s/dash.wav" % SFX_DIR, _make_dash(), DASH_RMS)
-	_write_wav("%s/land.wav" % SFX_DIR, _make_land())
-	_write_wav("%s/hit.wav" % SFX_DIR, _make_hit())
-	_write_wav("%s/near_miss.wav" % SFX_DIR, _make_near_miss(), SOFT_RMS)
-	_write_wav("%s/new_record.wav" % SFX_DIR, _make_new_record())
-	_write_wav("%s/click.wav" % SFX_DIR, _make_click(), SOFT_RMS)
+	if not _write_wav("%s/jump.wav" % SFX_DIR, _make_jump()):
+		_failures += 1
+	if not _write_wav("%s/slide.wav" % SFX_DIR, _make_slide()):
+		_failures += 1
+	if not _write_wav("%s/dash.wav" % SFX_DIR, _make_dash(), DASH_RMS):
+		_failures += 1
+	if not _write_wav("%s/land.wav" % SFX_DIR, _make_land()):
+		_failures += 1
+	if not _write_wav("%s/hit.wav" % SFX_DIR, _make_hit()):
+		_failures += 1
+	if not _write_wav("%s/near_miss.wav" % SFX_DIR, _make_near_miss(), SOFT_RMS):
+		_failures += 1
+	if not _write_wav("%s/new_record.wav" % SFX_DIR, _make_new_record()):
+		_failures += 1
+	if not _write_wav("%s/click.wav" % SFX_DIR, _make_click(), SOFT_RMS):
+		_failures += 1
 
 
 func _generate_music() -> void:
-	_write_wav("%s/menu_theme.wav" % MUSIC_DIR, _make_music(
+	if not _write_wav("%s/menu_theme.wav" % MUSIC_DIR, _make_music(
 		108.0,
 		["am", "f", "c", "g", "am", "f", "c", "g"],
 		false
-	))
-	_write_wav("%s/run_theme.wav" % MUSIC_DIR, _make_music(
+	)):
+		_failures += 1
+	if not _write_wav("%s/run_theme.wav" % MUSIC_DIR, _make_music(
 		138.0,
 		["am", "f", "c", "g", "am", "f", "g", "am"],
 		true
-	))
+	)):
+		_failures += 1
 
 
 func _new_track(seconds: float) -> PackedFloat32Array:
@@ -228,6 +247,9 @@ func _add_tone(
 	attack: float = 0.004,
 	release: float = 0.03
 ) -> void:
+	if wave not in ["sine", "triangle", "square"]:
+		push_warning("Forma de onda desconhecida '%s'; usando seno." % wave)
+		wave = "sine"
 	var start_i := int(round(start_s * SAMPLE_RATE))
 	var count := int(round(dur_s * SAMPLE_RATE))
 	if count <= 0:
@@ -297,8 +319,6 @@ func _wave_sample(wave: String, phase: float) -> float:
 			return 1.0 if sin(phase) >= 0.0 else -1.0
 		"triangle":
 			return 2.0 / PI * asin(sin(phase))
-		"saw":
-			return fposmod(phase / TAU, 1.0) * 2.0 - 1.0
 		_:
 			return sin(phase)
 
@@ -307,10 +327,10 @@ func _midi_to_freq(midi: int) -> float:
 	return 440.0 * pow(2.0, float(midi - 69) / 12.0)
 
 
-func _write_wav(path: String, samples: PackedFloat32Array, target_rms: float = TARGET_RMS) -> void:
+func _write_wav(path: String, samples: PackedFloat32Array, target_rms: float = TARGET_RMS) -> bool:
 	if samples.is_empty():
 		push_error("Faixa vazia: %s" % path)
-		return
+		return false
 	var max_abs := 0.0
 	var sum_sq := 0.0
 	for value in samples:
@@ -318,14 +338,14 @@ func _write_wav(path: String, samples: PackedFloat32Array, target_rms: float = T
 		sum_sq += value * value
 	if max_abs <= 0.0:
 		push_error("Faixa silenciosa: %s" % path)
-		return
+		return false
 	# Normaliza pelo RMS para equalizar a intensidade e depois respeita o teto
 	# de pico (se o teto limitar, a faixa fica um pouco abaixo do alvo, mas sem
 	# saturar).
 	var rms := sqrt(sum_sq / float(samples.size()))
 	if rms <= 0.000001:
 		push_error("Faixa silenciosa: %s" % path)
-		return
+		return false
 	var gain := target_rms / rms
 	var peak_gain := PEAK / max_abs
 	if gain > peak_gain:
@@ -337,7 +357,7 @@ func _write_wav(path: String, samples: PackedFloat32Array, target_rms: float = T
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
 		push_error("Não foi possível criar %s (erro %d)." % [path, FileAccess.get_open_error()])
-		return
+		return false
 
 	file.store_buffer("RIFF".to_ascii_buffer())
 	file.store_32(36 + data_size)
@@ -358,3 +378,4 @@ func _write_wav(path: String, samples: PackedFloat32Array, target_rms: float = T
 	file.close()
 	var seconds := float(samples.size()) / SAMPLE_RATE
 	print("  -> %s (%.2f s, pico %.2f, rms %.3f)" % [path, seconds, final_peak, final_rms])
+	return true

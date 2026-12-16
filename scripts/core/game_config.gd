@@ -29,3 +29,9 @@ static func ground_y_for(view_height: float) -> float:
 ## Posição X do jogador para uma largura de viewport.
 static func player_x_for(view_width: float) -> float:
 	return clampf(view_width * PLAYER_X_RATIO, PLAYER_X_MIN, PLAYER_X_MAX)
+
+
+## Formata uma pontuação para exibição (seis dígitos, ex.: "000350").
+## Fonte única usada por HUD, menu e Game Over.
+static func format_score(value: int) -> String:
+	return "%06d" % maxi(value, 0)

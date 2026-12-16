@@ -13,6 +13,8 @@ const FADE_IN_TIME := 0.25
 @onready var restart_button: Button = $Center/Panel/Margin/VBox/RestartButton
 @onready var menu_button: Button = $Center/Panel/Margin/VBox/MenuButton
 
+var _appear_tween: Tween
+
 
 func _ready() -> void:
 	hide()
@@ -23,8 +25,8 @@ func _ready() -> void:
 
 
 func show_result(final_score: int, high_score: int, is_new_record: bool) -> void:
-	score_label.text = "PONTUAÇÃO  %d" % final_score
-	best_label.text = "RECORDE  %d" % high_score
+	score_label.text = "PONTUAÇÃO  %s" % GameConfig.format_score(final_score)
+	best_label.text = "RECORDE  %s" % GameConfig.format_score(high_score)
 	new_record_label.visible = is_new_record
 	show()
 	restart_button.grab_focus.call_deferred()
@@ -32,6 +34,8 @@ func show_result(final_score: int, high_score: int, is_new_record: bool) -> void
 
 
 func _play_appear_animation() -> void:
+	if _appear_tween != null and _appear_tween.is_valid():
+		_appear_tween.kill()
 	modulate.a = 0.0
-	var tween := create_tween()
-	tween.tween_property(self, "modulate:a", 1.0, FADE_IN_TIME)
+	_appear_tween = create_tween()
+	_appear_tween.tween_property(self, "modulate:a", 1.0, FADE_IN_TIME)

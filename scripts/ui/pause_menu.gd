@@ -14,6 +14,9 @@ signal menu_requested
 
 
 func _ready() -> void:
+	# Garante o modo mesmo se a cena for recriada no editor (o valor também
+	# está serializado no .tscn; filhos herdam).
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	hide()
 	AudioManager.bind_button(resume_button)
 	AudioManager.bind_button(restart_button)

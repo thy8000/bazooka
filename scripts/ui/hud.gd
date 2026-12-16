@@ -34,14 +34,14 @@ func set_score(value: int) -> void:
 	if value == _shown_score:
 		return
 	_shown_score = value
-	score_label.text = "PONTOS  %06d" % value
+	score_label.text = "PONTOS  %s" % GameConfig.format_score(value)
 
 
 func set_high_score(value: int) -> void:
 	if value == _shown_high_score:
 		return
 	_shown_high_score = value
-	best_label.text = "RECORDE  %06d" % value
+	best_label.text = "RECORDE  %s" % GameConfig.format_score(value)
 
 
 ## Exibe uma dica contextual por alguns segundos, com fade de entrada e saída.
