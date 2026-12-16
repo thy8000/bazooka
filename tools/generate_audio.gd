@@ -72,6 +72,16 @@ func _generate_sfx() -> void:
 		_failures += 1
 	if not _write_wav("%s/click.wav" % SFX_DIR, _make_click(), SOFT_RMS):
 		_failures += 1
+	if not _write_wav("%s/coin.wav" % SFX_DIR, _make_coin(), SOFT_RMS):
+		_failures += 1
+	if not _write_wav("%s/powerup.wav" % SFX_DIR, _make_powerup()):
+		_failures += 1
+	if not _write_wav("%s/shield.wav" % SFX_DIR, _make_shield()):
+		_failures += 1
+	if not _write_wav("%s/shoot.wav" % SFX_DIR, _make_shoot()):
+		_failures += 1
+	if not _write_wav("%s/explosion.wav" % SFX_DIR, _make_explosion()):
+		_failures += 1
 
 
 func _generate_music() -> void:
@@ -168,6 +178,47 @@ func _make_click() -> PackedFloat32Array:
 	_add_tone(out, 0.0, 0.085, 440.0, 360.0, 0.55, "sine", 20.0, 0.01, 0.04)
 	_add_tone(out, 0.0, 0.07, 440.0, 360.0, 0.03, "triangle", 22.0, 0.01, 0.03)
 	return _lowpass(out, 1200.0)
+
+
+func _make_coin() -> PackedFloat32Array:
+	var out := _new_track(0.18)
+	# "Ding" curto da moeda: subida senoidal com decaimento rápido.
+	_add_tone(out, 0.0, 0.09, 1046.0, 1318.0, 0.32, "sine", 14.0, 0.002, 0.04)
+	_add_tone(out, 0.05, 0.11, 1568.0, 1568.0, 0.26, "sine", 12.0, 0.002, 0.05)
+	return out
+
+
+func _make_powerup() -> PackedFloat32Array:
+	var out := _new_track(0.35)
+	var notes := [60, 64, 67, 72]
+	for i in notes.size():
+		var freq := _midi_to_freq(notes[i])
+		var start := i * 0.07
+		_add_tone(out, start, 0.18, freq, freq, 0.22, "sine", 4.0)
+		_add_tone(out, start, 0.16, freq, freq, 0.1, "triangle", 4.0)
+	return out
+
+
+func _make_shield() -> PackedFloat32Array:
+	var out := _new_track(0.2)
+	# Estalo do escudo absorvendo o golpe: queda senoidal + ruído curto.
+	_add_tone(out, 0.0, 0.16, 700.0, 180.0, 0.5, "sine", 10.0, 0.004, 0.05)
+	_add_noise(out, 0.0, 0.08, 0.15, 18.0, 0.3)
+	return out
+
+
+func _make_shoot() -> PackedFloat32Array:
+	var out := _new_track(0.18)
+	_add_tone(out, 0.0, 0.15, 320.0, 55.0, 0.55, "sine", 14.0, 0.002, 0.04)
+	_add_noise(out, 0.0, 0.13, 0.3, 16.0, 0.2)
+	return out
+
+
+func _make_explosion() -> PackedFloat32Array:
+	var out := _new_track(0.45)
+	_add_tone(out, 0.0, 0.4, 170.0, 38.0, 0.6, "sine", 7.0, 0.003, 0.08)
+	_add_noise(out, 0.0, 0.32, 0.45, 8.0, 0.45)
+	return out
 
 
 # --- Música ----------------------------------------------------------------

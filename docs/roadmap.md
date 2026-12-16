@@ -65,9 +65,9 @@ O desenvolvimento foi dividido em etapas pequenas, priorizando um núcleo jogáv
 
 ## Pós-MVP (Sprint 2 e 3 — ver `docs/plano-sprints.md`)
 
-- [ ] Moedas e coletáveis durante a corrida.
-- [ ] Power-ups (Bazooka, escudo, ímã), missões diárias e medalhas.
-- [ ] Skins e loja.
+- [x] Moedas e coletáveis durante a corrida (Sprint 2).
+- [x] Power-ups (Bazooka, escudo, ímã), missões diárias e medalhas (Sprint 2).
+- [x] Skins e loja (Sprint 2; idioma PT/EN/ES pendente).
 - [ ] Anúncios recompensados (integração com plugin Android/iOS).
 - [ ] Rankings online e conquistas.
 - [ ] Novos cenários e obstáculos.

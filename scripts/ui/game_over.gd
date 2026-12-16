@@ -10,6 +10,7 @@ const FADE_IN_TIME := 0.25
 @onready var score_label: Label = $Center/Panel/Margin/VBox/ScoreLabel
 @onready var best_label: Label = $Center/Panel/Margin/VBox/BestLabel
 @onready var new_record_label: Label = $Center/Panel/Margin/VBox/NewRecordLabel
+@onready var medals_label: Label = $Center/Panel/Margin/VBox/MedalsLabel
 @onready var restart_button: Button = $Center/Panel/Margin/VBox/RestartButton
 @onready var menu_button: Button = $Center/Panel/Margin/VBox/MenuButton
 
@@ -24,10 +25,12 @@ func _ready() -> void:
 	menu_button.pressed.connect(func() -> void: menu_requested.emit())
 
 
-func show_result(final_score: int, high_score: int, is_new_record: bool) -> void:
+func show_result(final_score: int, high_score: int, is_new_record: bool, medal_text: String = "") -> void:
 	score_label.text = "PONTUAÇÃO  %s" % GameConfig.format_score(final_score)
 	best_label.text = "RECORDE  %s" % GameConfig.format_score(high_score)
 	new_record_label.visible = is_new_record
+	medals_label.visible = medal_text != ""
+	medals_label.text = "MEDALHA  %s" % medal_text.to_upper()
 	show()
 	restart_button.grab_focus.call_deferred()
 	_play_appear_animation()

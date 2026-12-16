@@ -5,7 +5,7 @@ Plano aprovado para evoluir o Bazooka do MVP jogável até a publicação na Goo
 | Sprint | Foco | Status | Branch |
 |--------|------|--------|--------|
 | 1 — Sentir bem | Polimento de gameplay e apresentação | **Concluída** | `dev-sprint-1-polimento` |
-| 2 — Motivo para voltar | Retenção e progressão | Planejada | `dev-sprint-2-retencao` (a criar a partir da `dev`) |
+| 2 — Motivo para voltar | Retenção e progressão | **Concluída** | `dev-sprint-2-retencao` |
 | 3 — Publicar | Build Android, loja e monetização | Planejada | `dev-sprint-3-publicacao` (a criar a partir da `dev`) |
 
 Cada sprint é desenvolvida em sua própria branch, criada a partir da `dev`, e integrada à `dev` ao final da sprint.
@@ -85,36 +85,46 @@ Objetivo: fazer o jogo "responder" melhor ao toque, com som, impacto visual, pau
 
 ---
 
-## Sprint 2 — Motivo para voltar (planejada)
+## Sprint 2 — Motivo para voltar (concluída)
 
-Objetivo: dar progressão e recompensas de longo prazo. Depende parcialmente de novos sprites do designer (moeda, ícones de power-up, skins).
+Objetivo: dar progressão e recompensas de longo prazo. Os visuais novos são placeholders desenhados por código (`_draw`), substituíveis pelos sprites do designer sem mudar o gameplay.
 
-### 2.1 Moedas e coletáveis
-- Novo prefab `Coin` (`Area2D`) com sprite do designer (placeholder temporário gerado por código se necessário).
-- `CoinSpawner`/padrões de arco integrados ao `ObstacleSpawner` (arcos sobre rochas, linhas baixas sob pendurados, recompensa por dash-cancel).
-- Persistência em `SaveData`: seção `[economy] coins`, moedas ganhas por corrida somadas ao final; animação de coleta e SFX.
-- HUD mostra moedas da corrida.
+### Entregas
+- [x] **2.1 Moedas e coletáveis**
+  - `Coin` (`scripts/game/coin.gd`, `scenes/prefabs/coin.tscn`): disco dourado girando, recolhido ao encostar no jogador, com SFX próprio (`coin.wav`, RMS suave).
+  - Padrões integrados ao `ObstacleSpawner` (45% das ondas): arco de 5 moedas sobre obstáculos do chão (recompensa o pulo) e linha baixa de 5 sob o pendurado (recompensa o escorregão).
+  - Carteira em `SaveData` (`[economy] coins`): moedas da corrida creditadas uma única vez no Game Over (`record_run`); HUD mostra `MOEDAS` da corrida.
+- [x] **2.2 Power-ups** (timer próprio: 1º aos 10 s, depois a cada 16–26 s; pesos escudo 40% / bazooka 35% / ímã 25%; pairam a 150 px do chão)
+  - **Bazooka** (6 s): dispara a cada 0,7 s (`Projectile`); foguetes destroem obstáculos do chão à frente (+15 `BOOM!`, explosão + tremor leve). Não alcança o pendurado (altura do tiro).
+  - **Escudo**: `Player.has_shield` + anel visual no `PlayerFx`; absorve um golpe (destrói o obstáculo, som/vibração) e abre 45 frames de invulnerabilidade.
+  - **Ímã** (8 s): moedas a até 260 px são puxadas ao jogador.
+- [x] **2.3 Missões diárias e medalhas**
+  - 4 missões definidas (2000 m / 25 obstáculos / 50 moedas / 5 riscos), 3 sorteadas por dia com seed da data do sistema; progresso por corrida acumulado em `register_run`/`record_run` e resgate manual no painel de Missões; virada do dia zera progresso/resgates.
+  - Medalhas por pontuação da corrida — Bronze 500, Prata 1500, Ouro 3000, Diamante 6000 — exibidas no Game Over e contadas nas Estatísticas.
+- [x] **2.4 Skins, loja, histórico e configurações** (painel `MetaMenu` construído em código, aberto pelos botões LOJA/MISSÕES/ESTATÍSTICAS/CONFIGURAÇÕES do menu)
+  - 4 skins por paleta (`SkinCatalog`: Clássico grátis, Verde 150, Deserto 300, Dourado 600) aplicadas via `modulate` no menu e na partida; compra já equipa; posse/equipamento persistem.
+  - Estatísticas: partidas, distância total, moedas ganhas, recorde, top 5 e medalhas.
+  - Configurações persistidas e aplicadas na hora: som (`AudioManager`), música (liga/desliga com retomada da faixa) e vibração (respeitada em `Game._vibrate`), além de reset total do progresso.
+- [ ] **Idioma PT/EN/ES** — pendência registrada: exige `TranslationServer` + arquivos de tradução para todas as telas; não entregar versão parcial misturada.
 
-### 2.2 Power-ups
-- **Bazooka** (temático): ao coletar, o personagem dispara por alguns segundos e destrói obstáculos à frente (projétil + explosão + tremor leve). Prefab `Projectile`/estado no `Player`.
-- **Escudo**: absorve uma colisão, com feedback visual e sonoro; `Player` ganha estado `has_shield`.
-- **Ímã de moedas** (opcional): atrai moedas próximas por tempo limitado.
-- Spawner de power-ups com intervalo mínimo e peso próprio, evitando combinações injustas com sequências da prorrogação.
+### Arquivos principais
+| Arquivo | Papel |
+|---------|-------|
+| `scripts/core/skin_catalog.gd` | Skins (nome/preço/paleta) em fonte única |
+| `scripts/game/coin.gd` / `power_up.gd` / `projectile.gd` | Coletáveis, power-ups e foguete (placeholders por `_draw`) |
+| `scripts/ui/meta_menu.gd` | Painel loja/missões/estatísticas/configurações |
+| `scripts/autoload/save_data.gd` | Economia, stats, missões, medalhas, skins e settings (seções novas opcionais) |
+| `scripts/game/game.gd` | Coleta, escudo/bazooka/ímã, `record_run` no Game Over |
+| `tools/generate_audio.gd` | Novos SFX: `coin`, `powerup`, `shield`, `shoot`, `explosion` |
 
-### 2.3 Missões diárias e medalhas
-- 3 missões diárias (ex.: correr 2000 m, pular 20 obstáculos, fazer 5 quase colisões) com seed/data do dia e recompensa em moedas; estado persistido em `SaveData` com reset diário.
-- Medalhas por marcos (500 m, 1 km, 1:30, 3:00, 5:00) exibidas no Game Over e desbloqueios cosméticos.
+### Validação
+- `tests/smoke_test.tscn`: **388 verificações, 0 falhas**, incluindo save da Sprint 2 (economia/record_run/missões/virada do dia/loja/skin/reset), toggles de áudio, coleta de moeda, absorção do escudo, foguete destruindo obstáculo, ímã aproximando moeda, crédito da carteira/top 5 no Game Over e abertura dos painéis do menu.
+- `tests/stress_test.tscn`: sem regressão no limite de nós vivos (spawner sem cenas de moeda/power-up nos testes de stress mantém o comportamento anterior).
 
-### 2.4 Skins, loja e histórico
-- Loja simples no menu: skins de personagem (variações de paleta via `modulate`/shader) compradas com moedas; skin equipada persistida.
-- Tela de histórico/estatísticas: top 5 corridas, total de corridas, distância acumulada, moedas totais.
-- Configurações: som/música/vibração, idioma (PT/EN/ES via `TranslationServer`), resetar save.
-
-### Critérios de aceite da Sprint 2
-- Moedas e power-ups não tornam o jogo injusto: testes de spawner cobrem pesos, distâncias mínimas e interação com duplos/sequências.
-- `SaveData` versionado e tolerante a saves antigos (novas seções opcionais).
-- `smoke_test` cobrindo economia, missões, loja e power-ups; `stress_test` mantendo limite de nós vivos.
-- Sprites finais fornecidos pelo designer substituem placeholders sem mudar código de gameplay.
+### Pendências
+- **Idioma PT/EN/ES** via `TranslationServer` (todas as telas) — ver acima.
+- **Sprites do designer:** moeda, ícones de power-up e foguete são placeholders por `_draw`; skins são paletas `modulate`.
+- **Balanceamento em aparelho:** preços de skins (150/300/600), cadência de power-ups e chance de padrões de moeda (45%) precisam de playtest para não quebrar a economia/justiça.
 
 ---
 

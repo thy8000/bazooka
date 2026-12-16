@@ -33,6 +33,8 @@ var ground_y: float = GameConfig.ground_y_for(GameConfig.VIEW_HEIGHT)
 var is_grounded: bool = true
 var is_sliding: bool = false
 var controls_enabled: bool = true
+## Escudo ativo (power-up): absorve a próxima colisão.
+var has_shield: bool = false
 var _slide_time_left: float = 0.0
 var _pending_slide: bool = false
 
@@ -45,6 +47,7 @@ func reset_state() -> void:
 	controls_enabled = true
 	is_grounded = true
 	is_sliding = false
+	has_shield = false
 	_pending_slide = false
 	velocity = Vector2.ZERO
 	_slide_time_left = 0.0
@@ -95,6 +98,12 @@ func slide() -> bool:
 		return true
 	_begin_slide()
 	return true
+
+
+## Aplica a paleta da skin equipada (variação de `modulate` no sprite).
+func apply_skin(tint: Color) -> void:
+	if sprite != null:
+		sprite.modulate = tint
 
 
 ## Congela o personagem ao fim da partida.

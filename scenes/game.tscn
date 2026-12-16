@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/game/game.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://scenes/prefabs/scrolling_background.tscn" id="2_background"]
@@ -9,6 +9,8 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/game_over.tscn" id="7_game_over"]
 [ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="8_pause_menu"]
 [ext_resource type="Script" path="res://scripts/fx/screen_shake.gd" id="9_shake"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/coin.tscn" id="10_coin"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/power_up.tscn" id="11_power_up"]
 
 [node name="Game" type="Node2D"]
 script = ExtResource("1_script")
@@ -20,6 +22,8 @@ script = ExtResource("1_script")
 [node name="Spawner" type="Node" parent="."]
 script = ExtResource("3_spawner")
 obstacle_scene = ExtResource("4_obstacle")
+coin_scene = ExtResource("10_coin")
+power_up_scene = ExtResource("11_power_up")
 
 [node name="Player" parent="." instance=ExtResource("5_player")]
 position = Vector2(205, 602)

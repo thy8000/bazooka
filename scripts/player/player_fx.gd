@@ -14,6 +14,7 @@ const BURST_AMOUNT_DASH := 7
 var _player: Player
 var _burst_dust: CPUParticles2D
 var _run_dust: CPUParticles2D
+var _shield_shown: bool = false
 
 
 func _ready() -> void:
@@ -40,6 +41,17 @@ func _process(_delta: float) -> void:
 	)
 	if _run_dust.emitting != should_emit:
 		_run_dust.emitting = should_emit
+	if _player.has_shield != _shield_shown:
+		_shield_shown = _player.has_shield
+		queue_redraw()
+
+
+func _draw() -> void:
+	if not _shield_shown or _player == null:
+		return
+	var center := Vector2(0.0, -43.0)
+	draw_circle(center, 58.0, Color(0.35, 0.75, 1.0, 0.13))
+	draw_arc(center, 58.0, 0.0, TAU, 64, Color(0.5, 0.85, 1.0, 0.85), 4.0)
 
 
 func _create_burst_dust(texture: Texture2D) -> CPUParticles2D:

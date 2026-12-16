@@ -77,6 +77,15 @@ layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
 
+[node name="CoinsLabel" type="Label" parent="Margin/TopBar"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.82, 0.3, 1)
+theme_override_colors/font_outline_color = Color(0.17, 0.105, 0.055, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 30
+text = "MOEDAS  000000"
+
 [node name="BestLabel" type="Label" parent="Margin/TopBar"]
 layout_mode = 2
 mouse_filter = 2

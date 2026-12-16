@@ -4,6 +4,8 @@ extends Node
 ## procedural de obstáculos com dificuldade crescente.
 
 signal obstacle_spawned(obstacle: Obstacle)
+signal coin_spawned(coin: Coin)
+signal powerup_spawned(powerup: PowerUp)
 
 const BASE_SPEED := 420.0
 const SPEED_ACCELERATION := 10.0
@@ -66,6 +68,21 @@ const UNLOCK_TANK_WAVE := 600
 const FIRST_SPAWN_DELAY := 1.6
 const SPAWN_MARGIN := 160.0
 
+## Moedas: padrão ligado à onda do obstáculo principal (arco sobre obstáculos
+## do chão, linha baixa sob o soldado pendurado).
+const COIN_PATTERN_CHANCE := 0.45
+const COIN_PATTERN_COUNT := 5
+const COIN_SPACING := 62.0
+const COIN_ARC_PEAK := 190.0
+const COIN_ARC_BASE := 40.0
+const COIN_LINE_HEIGHT := 70.0
+
+## Power-ups: surgem em timer próprio, pairando a 150 px do chão (exige pulo).
+const FIRST_POWERUP_DELAY := 10.0
+const POWERUP_INTERVAL_MIN := 16.0
+const POWERUP_INTERVAL_MAX := 26.0
+const POWERUP_HEIGHT_ABOVE_GROUND := 150.0
+
 const BASE_WEIGHTS := {
 	ObstacleTypes.ROCK_A: 3.0,
 	ObstacleTypes.ROCK_B: 3.0,
@@ -76,6 +93,8 @@ const BASE_WEIGHTS := {
 }
 
 @export var obstacle_scene: PackedScene
+@export var coin_scene: PackedScene
+@export var power_up_scene: PackedScene
 
 var obstacles_root: Node2D
 var enabled: bool = false
@@ -87,6 +106,7 @@ var current_speed: float = BASE_SPEED
 var _ground_y: float = GameConfig.ground_y_for(GameConfig.VIEW_HEIGHT)
 var _spawn_x: float = GameConfig.VIEW_WIDTH + SPAWN_MARGIN
 var _spawn_timer: float = 0.0
+var _powerup_timer: float = FIRST_POWERUP_DELAY
 var _spawn_count: int = 0
 var _rng := RandomNumberGenerator.new()
 
@@ -113,6 +133,7 @@ func reset() -> void:
 	current_speed = BASE_SPEED
 	_spawn_count = 0
 	_spawn_timer = 0.0
+	_powerup_timer = FIRST_POWERUP_DELAY
 	if obstacles_root != null:
 		for child in obstacles_root.get_children():
 			child.queue_free()
@@ -171,13 +192,19 @@ func _physics_process(delta: float) -> void:
 
 	if obstacles_root != null:
 		for child in obstacles_root.get_children():
-			if child is Obstacle:
+			if child is Obstacle or child is Coin or child is PowerUp:
 				child.move_speed = current_speed
 
 	_spawn_timer -= delta
 	if _spawn_timer <= 0.0:
 		var extra_delay := _spawn_obstacle()
 		_spawn_timer = extra_delay + _next_interval()
+
+	if power_up_scene != null:
+		_powerup_timer -= delta
+		if _powerup_timer <= 0.0:
+			_spawn_powerup()
+			_powerup_timer = _rng.randf_range(POWERUP_INTERVAL_MIN, POWERUP_INTERVAL_MAX)
 
 
 ## Velocidade da corrida ao longo do tempo. A velocidade nunca para de subir:
@@ -232,6 +259,7 @@ func _spawn_obstacle() -> float:
 	var obstacle := _create_obstacle(main_type, _spawn_x)
 	if obstacle == null:
 		return 0.0
+	_maybe_spawn_coin_pattern(main_type)
 
 	var extra_delay := 0.0
 	var has_companion := false
@@ -272,6 +300,56 @@ func _create_obstacle(type_id: String, start_x: float) -> Obstacle:
 	obstacle.setup(type_id, _ground_y, start_x, current_speed)
 	obstacle_spawned.emit(obstacle)
 	return obstacle
+
+
+## Padrão de moedas da onda: arco sobre o obstáculo do chão (recompensa o
+## pulo) ou linha baixa sob o pendurado (recompensa o escorregão).
+func _maybe_spawn_coin_pattern(main_type: String) -> void:
+	if coin_scene == null or obstacles_root == null:
+		return
+	if _rng.randf() > COIN_PATTERN_CHANCE:
+		return
+	if main_type == ObstacleTypes.HANGING:
+		for i in COIN_PATTERN_COUNT:
+			_create_coin(_spawn_x + i * COIN_SPACING, _ground_y - COIN_LINE_HEIGHT)
+	else:
+		for i in COIN_PATTERN_COUNT:
+			var t := float(i) / float(maxi(COIN_PATTERN_COUNT - 1, 1))
+			var height := COIN_ARC_BASE + sin(t * PI) * (COIN_ARC_PEAK - COIN_ARC_BASE)
+			_create_coin(_spawn_x + i * COIN_SPACING, _ground_y - height)
+
+
+func _create_coin(start_x: float, center_y: float) -> Coin:
+	var coin := coin_scene.instantiate() as Coin
+	if coin == null:
+		push_error("A cena de moeda precisa ter o script Coin na raiz.")
+		return null
+	obstacles_root.add_child(coin)
+	coin.setup(start_x, center_y, current_speed)
+	coin_spawned.emit(coin)
+	return coin
+
+
+## Power-up aleatório (escudo mais comum; bazooka e ímã dividem o resto).
+func _spawn_powerup() -> PowerUp:
+	if power_up_scene == null or obstacles_root == null:
+		return null
+	var roll := _rng.randf()
+	var kind: PowerUp.Kind
+	if roll < 0.4:
+		kind = PowerUp.Kind.SHIELD
+	elif roll < 0.75:
+		kind = PowerUp.Kind.BAZOOKA
+	else:
+		kind = PowerUp.Kind.MAGNET
+	var powerup := power_up_scene.instantiate() as PowerUp
+	if powerup == null:
+		push_error("A cena de power-up precisa ter o script PowerUp na raiz.")
+		return null
+	obstacles_root.add_child(powerup)
+	powerup.setup(kind, _spawn_x, _ground_y - POWERUP_HEIGHT_ABOVE_GROUND, current_speed)
+	powerup_spawned.emit(powerup)
+	return powerup
 
 
 func _pick_type() -> String:

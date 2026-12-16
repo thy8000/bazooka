@@ -209,6 +209,16 @@ theme_override_font_sizes/font_size = 26
 text = "NOVO RECORDE!"
 horizontal_alignment = 1
 
+[node name="MedalsLabel" type="Label" parent="Center/Panel/Margin/VBox"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.82, 0.3, 1)
+theme_override_colors/font_outline_color = Color(0.17, 0.105, 0.055, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 28
+text = "MEDALHA  OURO"
+horizontal_alignment = 1
+
 [node name="ScoreLabel" type="Label" parent="Center/Panel/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.956, 0.82, 1)

@@ -17,6 +17,7 @@ func _ready() -> void:
 	_test_save_data()
 	_test_swipe_detector()
 	_test_pass_bonus()
+	_test_economy()
 	_test_audio_manager()
 	await _test_player()
 	await _test_obstacles()
@@ -236,13 +237,137 @@ func _test_pass_bonus() -> void:
 		int(PassBonus.evaluate(PassBonus.SLIDE_NEAR_MISS_GAP + 1.0, true).get("points")) == 0,
 		"escorregão com folga maior não rende quase colisão"
 	)
+	_check(GameConfig.format_score(35) == "000035", "format_score preenche com zeros")
+	_check(GameConfig.format_score(-1) == "000000", "format_score ignora valores negativos")
 	_check(int(PassBonus.evaluate(0.0, false).get("points")) == 0, "folga zero (colisão) não rende bônus")
 	_check(int(PassBonus.evaluate(INF, false).get("points")) == 0, "folga infinita não avaliada rende zero")
 
 
+func _test_economy() -> void:
+	print("SaveData Sprint 2 (economia, stats, missões, skins)")
+	var original_path := SaveData.save_path
+	var snap := {
+		"wallet": SaveData.wallet_coins,
+		"runs": SaveData.total_runs,
+		"distance": SaveData.total_distance_px,
+		"coins_earned": SaveData.total_coins_earned,
+		"top": SaveData.top_scores.duplicate(),
+		"owned": SaveData.owned_skins.duplicate(),
+		"equipped": SaveData.equipped_skin,
+		"music": SaveData.music_enabled,
+		"sfx": SaveData.sfx_enabled,
+		"vibration": SaveData.vibration_enabled,
+		"day": SaveData.missions_day,
+		"progress": SaveData.mission_progress.duplicate(),
+		"claimed": SaveData.mission_claimed.duplicate(),
+		"medals": SaveData.unlocked_medals.duplicate(),
+		"high": SaveData.high_score,
+		"hints": SaveData.seen_hints.duplicate(),
+	}
+	_remove_file(SAVE_TEST_PATH)
+	SaveData.save_path = SAVE_TEST_PATH
+	SaveData.load_data()
+	_check(
+		SaveData.wallet_coins == 0 and SaveData.total_runs == 0 and SaveData.top_scores.is_empty(),
+		"economia/stats começam zerados em save novo"
+	)
+	_check(
+		SaveData.get_equipped_skin() == SkinCatalog.SKIN_CLASSIC and SaveData.owned_skins.size() == 1,
+		"skin clássica equipada e única possuída no início"
+	)
+
+	SaveData.record_run(800, 20000, 12, 3, 1)
+	_check(SaveData.wallet_coins == 12, "moedas da corrida creditadas na carteira")
+	_check(
+		SaveData.total_runs == 1 and SaveData.total_distance_px == 20000 and SaveData.total_coins_earned == 12,
+		"estatísticas da corrida acumuladas"
+	)
+	_check(SaveData.top_scores.size() == 1 and SaveData.top_scores[0] == 800, "corrida entra no top 5")
+	_check(SaveData.medal_for_score(800) == "Bronze", "800 pontos rendem medalha de Bronze")
+	_check(SaveData.medal_for_score(100) == "", "abaixo de 500 não há medalha")
+	_check(SaveData.unlocked_medals.has("bronze"), "medalha desbloqueada é persistida")
+	_check(SaveData.mission_progress_value("distance_2000") == 1000, "missão de distância soma metros da corrida")
+	_check(SaveData.mission_progress_value("coins_50") == 12, "missão de moedas soma a corrida")
+	_check(SaveData.mission_progress_value("cleared_25") == 3, "missão de obstáculos soma a corrida")
+	_check(SaveData.mission_progress_value("near_5") == 1, "missão de risco soma a corrida")
+
+	_check(not SaveData.buy_skin(SkinCatalog.SKIN_GREEN), "compra sem moedas suficientes é recusada")
+
+	SaveData.record_run(100, 20000, 0, 0, 0)
+	_check(SaveData.is_mission_complete("distance_2000"), "missão de distância completa ao atingir o alvo")
+	_check(SaveData.claim_mission("distance_2000"), "recompensa da missão pode ser resgatada")
+	_check(SaveData.wallet_coins == 12 + 150, "resgate credita as moedas da missão")
+	_check(not SaveData.claim_mission("distance_2000"), "missão não pode ser resgatada duas vezes")
+	_check(SaveData.get_daily_mission_ids().size() == 3, "três missões diárias sorteadas")
+
+	_check(SaveData.buy_skin(SkinCatalog.SKIN_GREEN), "compra de skin com saldo é aceita")
+	_check(SaveData.wallet_coins == 12, "preço da skin é descontado da carteira")
+	_check(
+		SaveData.has_skin(SkinCatalog.SKIN_GREEN) and SaveData.get_equipped_skin() == SkinCatalog.SKIN_GREEN,
+		"comprar uma skin já a equipa"
+	)
+	_check(not SaveData.buy_skin(SkinCatalog.SKIN_GREEN), "skin já possuída não é vendida de novo")
+	_check(SaveData.equip_skin(SkinCatalog.SKIN_CLASSIC), "skin possuída pode ser equipada")
+	_check(not SaveData.equip_skin(SkinCatalog.SKIN_GOLD), "skin não possuída não pode ser equipada")
+
+	SaveData.load_data()
+	_check(SaveData.wallet_coins == 12 and SaveData.get_equipped_skin() == SkinCatalog.SKIN_CLASSIC, "carteira e skin equipada persistem")
+	_check(SaveData.top_scores.size() == 2 and SaveData.top_scores[0] == 800, "top 5 persiste ordenado")
+	_check(SaveData.is_mission_claimed("distance_2000"), "resgate da missão persiste")
+	_check(SaveData.missions_day == Time.get_date_string_from_system(), "dia das missões é o dia atual")
+
+	# Virada do dia zera progresso e resgates.
+	SaveData.missions_day = "2000-01-01"
+	SaveData.mission_progress["coins"] = 99
+	SaveData.ensure_missions_day()
+	_check(SaveData.missions_day == Time.get_date_string_from_system(), "virada do dia avança a data das missões")
+	_check(
+		SaveData.mission_progress_value("coins_50") == 0 and not SaveData.is_mission_claimed("distance_2000"),
+		"virada do dia zera progresso e resgates"
+	)
+
+	# Valor inválido em configuração volta ao padrão ligado.
+	var cfg := ConfigFile.new()
+	cfg.load(SAVE_TEST_PATH)
+	cfg.set_value(SaveData.SECTION_SETTINGS, SaveData.KEY_SFX_ENABLED, "sim")
+	cfg.save(SAVE_TEST_PATH)
+	SaveData.load_data()
+	_check(SaveData.sfx_enabled, "configuração inválida cai no padrão ligado")
+
+	SaveData.reset_all_progress()
+	_check(
+		SaveData.wallet_coins == 0 and SaveData.total_runs == 0 and SaveData.high_score == 0,
+		"reset total apaga progresso"
+	)
+	_check(
+		SaveData.owned_skins.size() == 1 and SaveData.get_equipped_skin() == SkinCatalog.SKIN_CLASSIC,
+		"reset total volta à skin clássica"
+	)
+
+	SaveData.save_path = original_path
+	SaveData.wallet_coins = int(snap.wallet)
+	SaveData.total_runs = int(snap.runs)
+	SaveData.total_distance_px = int(snap.distance)
+	SaveData.total_coins_earned = int(snap.coins_earned)
+	SaveData.top_scores = snap.top
+	SaveData.owned_skins = snap.owned
+	SaveData.equipped_skin = String(snap.equipped)
+	SaveData.music_enabled = bool(snap.music)
+	SaveData.sfx_enabled = bool(snap.sfx)
+	SaveData.vibration_enabled = bool(snap.vibration)
+	SaveData.missions_day = String(snap.day)
+	SaveData.mission_progress = snap.progress
+	SaveData.mission_claimed = snap.claimed
+	SaveData.unlocked_medals = snap.medals
+	SaveData.high_score = int(snap.high)
+	SaveData.seen_hints = snap.hints
+	_remove_file(SAVE_TEST_PATH)
+	_remove_file(SAVE_TEST_PATH + ".tmp")
+
+
 func _test_audio_manager() -> void:
 	print("AudioManager")
-	for sound_name in [&"jump", &"slide", &"dash", &"land", &"hit", &"near_miss", &"new_record", &"click"]:
+	for sound_name in [&"jump", &"slide", &"dash", &"land", &"hit", &"near_miss", &"new_record", &"click", &"coin", &"powerup", &"shield", &"shoot", &"explosion"]:
 		_check(AudioManager.has_sfx(sound_name), "efeito %s disponível" % sound_name)
 	_check(
 		AudioManager.has_music(&"menu") and AudioManager.has_music(&"run"),
@@ -258,6 +383,19 @@ func _test_audio_manager() -> void:
 	_check(AudioManager.get_current_music() == &"run", "música da corrida ativa")
 	AudioManager.stop_music()
 	_check(AudioManager.get_current_music() == &"", "stop_music limpa a faixa atual")
+
+	# Configurações de som/música: desligado silencia, religar retoma a faixa.
+	AudioManager.set_sfx_enabled(false)
+	_check(not AudioManager.is_sfx_enabled(), "efeitos podem ser desligados")
+	_check(AudioManager.play_sfx(&"click"), "efeito desligado é ignorado sem erro")
+	AudioManager.set_sfx_enabled(true)
+	_check(AudioManager.is_sfx_enabled(), "efeitos podem ser religados")
+	AudioManager.set_music_enabled(false)
+	_check(AudioManager.play_music(&"menu"), "pedir música desligada não falha")
+	_check(AudioManager.get_current_music() == &"", "música desligada não toca")
+	AudioManager.set_music_enabled(true)
+	_check(AudioManager.get_current_music() == &"menu", "religar a música retoma a faixa pedida")
+	AudioManager.stop_music()
 	_check(AudioManager._sfx_pool.size() == AudioManager.SFX_POOL_SIZE, "pool de efeitos tem tamanho fixo")
 
 	# Equalização: WAVs padrão em RMS 0.15, clique/quase em 0.11 e dash em 0.06;
@@ -271,6 +409,7 @@ func _test_audio_manager() -> void:
 	var rms_targets := {
 		"dash.wav": 0.06,
 		"click.wav": 0.11,
+		"coin.wav": 0.11,
 		"near_miss.wav": 0.11,
 	}
 	var rms_ok := true
@@ -281,7 +420,7 @@ func _test_audio_manager() -> void:
 		if absf(stats.rms - target_rms) > 0.006:
 			rms_ok = false
 		max_peak = maxf(max_peak, stats.peak)
-	_check(wav_paths.size() == 10, "todos os áudios carregados para equalização")
+	_check(wav_paths.size() == 15, "todos os áudios carregados para equalização")
 	_check(rms_ok, "áudios nos alvos de RMS (0,15 padrão; 0,11 suaves; 0,06 dash)")
 	_check(max_peak <= 0.851, "nenhum áudio satura (pico máx %.2f)" % max_peak)
 	_check(
@@ -1162,7 +1301,85 @@ func _test_game_integration() -> void:
 	tunnel_rock.queue_free()
 	await get_tree().process_frame
 
+	# Moeda coletável soma na corrida e aparece no HUD.
+	var coin: Coin = preload("res://scenes/prefabs/coin.tscn").instantiate()
+	game.obstacles_root.add_child(coin)
+	coin.setup(game.player.position.x, game.player.position.y - 43.0, 0.0)
+	coin.collected.connect(game._on_coin_collected)
+	var coins_before: int = game.run_coins
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check(game.run_coins == coins_before + 1, "moeda coletada soma na corrida")
+	_check(
+		game.hud.coins_label.text == "MOEDAS  %s" % GameConfig.format_score(game.run_coins),
+		"HUD mostra as moedas da corrida"
+	)
+	if is_instance_valid(coin):
+		coin.queue_free()
+
+	# Escudo absorve um golpe, destrói o obstáculo e abre invulnerabilidade.
+	game.player.has_shield = true
+	var shield_rock: Obstacle = obstacle_scene.instantiate()
+	game.obstacles_root.add_child(shield_rock)
+	shield_rock.setup(ObstacleTypes.ROCK_A, game._ground_y, game.player.position.x, 0.0)
+	shield_rock.player_hit.connect(game._on_player_hit.bind(shield_rock))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check(
+		game.state == game.State.PLAYING and not game.player.has_shield,
+		"escudo absorve a colisão sem encerrar a partida"
+	)
+	_check(
+		not is_instance_valid(shield_rock) or shield_rock.is_queued_for_deletion(),
+		"obstáculo absorvido pelo escudo é destruído"
+	)
+	for i in 50:
+		await get_tree().physics_frame
+	_check(game._invuln_frames_left == 0, "invulnerabilidade do escudo expira")
+
+	# Bazooka: foguete destrói o obstáculo à frente e paga bônus de explosão.
+	game._on_powerup_collected(PowerUp.Kind.BAZOOKA)
+	_check(game.bazooka_time_left > 0.0, "bazooka ativa ao ser coletada")
+	var boom_rock: Obstacle = obstacle_scene.instantiate()
+	game.obstacles_root.add_child(boom_rock)
+	boom_rock.setup(ObstacleTypes.ROCK_B, game._ground_y, game.player.position.x + 300.0, 0.0)
+	var boom_bonus_before: int = game.spawner.get_bonus_score()
+	game._update_powerups(0.1)
+	game._update_powerups(0.1)
+	_check(
+		not is_instance_valid(boom_rock) or boom_rock.is_queued_for_deletion(),
+		"foguete da bazooka destrói obstáculo à frente"
+	)
+	_check(
+		game.spawner.get_bonus_score() == boom_bonus_before + game.EXPLOSION_BONUS,
+		"explosão concede bônus"
+	)
+	game.bazooka_time_left = 0.0
+	for projectile in game._projectiles:
+		projectile.queue_free()
+	game._projectiles.clear()
+	await get_tree().process_frame
+
+	# Ímã puxa moedas próximas na direção do jogador.
+	game._on_powerup_collected(PowerUp.Kind.MAGNET)
+	_check(game.magnet_time_left > 0.0, "ímã ativa ao ser coletado")
+	var magnet_coin: Coin = preload("res://scenes/prefabs/coin.tscn").instantiate()
+	game.obstacles_root.add_child(magnet_coin)
+	magnet_coin.setup(game.player.position.x + 180.0, game.player.position.y - 43.0, 0.0)
+	var magnet_target: Vector2 = game.player.position + Vector2(0.0, -43.0)
+	var magnet_distance_before := magnet_coin.position.distance_to(magnet_target)
+	game._apply_magnet(0.1)
+	_check(
+		magnet_coin.position.distance_to(magnet_target) < magnet_distance_before,
+		"ímã aproxima a moeda do jogador"
+	)
+	game.magnet_time_left = 0.0
+	magnet_coin.queue_free()
+	await get_tree().process_frame
+
 	# Simula distância e posiciona uma rocha sobre o jogador.
+	var wallet_before := SaveData.wallet_coins
+	var runs_before := SaveData.total_runs
 	game.spawner.distance = 500.0
 	var rock: Obstacle = obstacle_scene.instantiate()
 	game.obstacles_root.add_child(rock)
@@ -1185,11 +1402,28 @@ func _test_game_integration() -> void:
 	_check(game.hud.best_label.text.contains("%06d" % game.score), "HUD atualizado com o recorde")
 	_check(game.shake_camera.is_shaking(), "colisão dispara tremor de tela")
 	_check(AudioManager.get_current_music() == &"", "música para no Game Over")
+	_check(SaveData.total_runs == runs_before + 1, "corrida registrada nas estatísticas")
+	_check(
+		SaveData.wallet_coins >= wallet_before + game.run_coins,
+		"moedas da corrida creditadas na carteira"
+	)
+	_check(
+		SaveData.top_scores.size() > 0 and SaveData.top_scores[0] == game.score,
+		"pontuação entra no top 5"
+	)
+	_check(
+		game.game_over.medals_label.visible == (game.score >= 500),
+		"medalha exibida apenas ao atingir a faixa"
+	)
 
 	var saved_score: int = game.score
 	SaveData.high_score = 0
 	SaveData.load_data()
 	_check(SaveData.high_score == saved_score, "recorde persistido em disco")
+	_check(
+		SaveData.wallet_coins >= wallet_before + game.run_coins,
+		"carteira persistida ao recarregar o save"
+	)
 	_check(SaveData.has_seen_hint(SaveData.HINT_JUMP), "dica vista é persistida junto ao save")
 
 	game.player.freeze()
@@ -1232,5 +1466,25 @@ func _test_main_menu() -> void:
 	_check(transition_failures[0] == 1, "pedido durante transição em andamento é ignorado")
 	SceneTransition._transitioning = false
 	SceneTransition.transition_failed.disconnect(failure_handler)
+
+	# Painel de meta-jogo (loja/missões/estatísticas/configurações) do menu.
+	menu.meta_menu.open_mode(MetaMenu.MODE_STATS)
+	_check(
+		menu.meta_menu.visible and menu.meta_menu.get("_content_label").text.contains("Partidas"),
+		"painel de estatísticas abre com o resumo"
+	)
+	menu.meta_menu.open_mode(MetaMenu.MODE_SHOP)
+	var shop_buttons_text := ""
+	for action_child in menu.meta_menu.get("_actions_box").get_children():
+		shop_buttons_text += String(action_child.text) + " "
+	_check(shop_buttons_text.contains("Clássico"), "loja lista as skins")
+	menu.meta_menu.open_mode(MetaMenu.MODE_SETTINGS)
+	_check(
+		menu.meta_menu.get("_content_label").text.contains("Som"),
+		"configurações mostram os toggles de áudio"
+	)
+	menu.meta_menu.close_panel()
+	_check(not menu.meta_menu.visible, "painel de meta fecha")
+	_check(menu.wallet_label.text.contains("MOEDAS"), "menu mostra a carteira de moedas")
 	menu.queue_free()
 	await get_tree().process_frame

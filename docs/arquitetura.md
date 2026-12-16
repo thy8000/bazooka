@@ -44,7 +44,12 @@ Toda a lógica de layout usa o tamanho real do viewport (`get_visible_rect().siz
 | `scripts/fx/screen_shake.gd` | `Camera2D` fixa ancorada no canto superior esquerdo usada só para tremor de tela. |
 | `scenes/prefabs/obstacle.tscn` + `scripts/game/obstacle.gd` | Um único prefab `Area2D` configurado por `setup()` para todos os tipos de obstáculo; expõe `get_hit_rects()` para quase colisões. |
 | `scripts/game/pass_bonus.gd` | Cálculo puro do bônus de passagem (folga vertical → pontos/rótulo/som das faixas de pulo e do quase colisão), testável sem instanciar a cena. |
-| `scripts/game/obstacle_spawner.gd` | Velocidade progressiva, pontuação por distância + bônus, desbloqueio e pesos dos obstáculos, intervalos aleatórios. |
+| `scripts/game/obstacle_spawner.gd` | Velocidade progressiva, pontuação por distância + bônus, desbloqueio e pesos dos obstáculos, intervalos aleatórios; padrões de moedas por onda e timer de power-ups. |
+| `scripts/game/coin.gd` + `scenes/prefabs/coin.tscn` | Moeda coletável (`Area2D`, disco dourado desenhado em código, giro por `_draw`). |
+| `scripts/game/power_up.gd` + `scenes/prefabs/power_up.tscn` | Power-up coletável (escudo/bazooka/ímã, ícones placeholder por `_draw`). |
+| `scripts/game/projectile.gd` | Foguete da bazooka (visual por `_draw`; colisão retangular gerenciada pelo `Game`). |
+| `scripts/core/skin_catalog.gd` | Catálogo de skins (nome, preço e paleta `Color` por ID) em fonte única. |
+| `scripts/ui/meta_menu.gd` | Painel de meta-jogo do menu (loja, missões, estatísticas, configurações), montado em código. |
 | `scenes/prefabs/scrolling_background.tscn` + `scripts/world/scrolling_background.gd` | Cria e rola as camadas do cenário em dois `CanvasLayer`s (trás e frente do gameplay). |
 | `scenes/ui/hud.tscn` + `scripts/ui/hud.gd` | Pontuação, recorde, botão de pausa, dicas contextuais e aviso de bônus. |
 | `scenes/ui/pause_menu.tscn` + `scripts/ui/pause_menu.gd` | Painel de pausa (Continuar, Reiniciar, Menu) com `PROCESS_MODE_ALWAYS`. |
@@ -161,20 +166,38 @@ Além da velocidade, a partir de `90 s` (`OVERTIME_START`):
 
 `SceneTransition` (autoload) é um `CanvasLayer` em `layer = 100` com um `ColorRect` que cobre a tela. `change_scene(path)` e `reload_scene()` escurecem em 0,22 s, bloqueiam cliques, trocam/reiniciam a cena e clareiam em 0,25 s. Se a troca falhar, o fade é revertido e o sinal `transition_failed` libera o botão de origem. Menu, Game Over e menu de pausa usam esse fluxo.
 
+### Economia, power-ups e meta-jogo (Sprint 2)
+
+- **Moedas:** em 45% das ondas o spawner cria um padrão ligado ao obstáculo principal — arco de 5 sobre obstáculos do chão ou linha baixa de 5 sob o pendurado (`Coin.setup(x, y, velocidade)`). O `Game` conta as moedas da corrida (`run_coins`, HUD `MOEDAS`) e só credita na carteira uma vez, no Game Over, via `SaveData.record_run(score, distance_px, coins, cleared, near)`.
+- **Power-ups:** timer próprio do spawner (primeiro aos 10 s; depois 16–26 s; pesos escudo 40% / bazooka 35% / ímã 25%), pairando a 150 px do chão. Efeitos no `Game`/`Player`:
+  - **Escudo** (`Player.has_shield` + anel no `PlayerFx`): absorve um golpe em `_on_player_hit(obstacle)` (destrói o obstáculo via guard `try_hit`/fila, som `shield`, tremor leve) e abre 45 frames de invulnerabilidade (`_invuln_frames_left`, contado por frame de física — não por relógio).
+  - **Bazooka** (6 s, disparo a cada 0,7 s): `Projectile` (Node2D) movido e colidido manualmente pelo `Game` contra `Obstacle.get_hit_rects()` (+15 `BOOM!`); a altura do tiro (centro a 35 px do chão, hitbox de 48×48 px) só alcança obstáculos do chão, não o pendurado.
+  - **Ímã** (8 s): moedas a até 260 px são puxadas (`move_toward`, 900 px/s) ao centro do jogador.
+- **Missões/medallhas:** 4 missões definidas em `SaveData.MISSION_DEFS`; 3 por dia sorteadas deterministicamente pela data do sistema (`Time.get_date_string_from_system` → `hash`), com virada de dia zerando progresso/resgates. Medalhas Bronze/Prata/Ouro/Diamante a partir de 500/1500/3000/6000 pontos, exibidas no Game Over (`GameOver.medals_label`) e persistidas como desbloqueadas.
+- **Skins/loja:** `SkinCatalog` define nome/preço/paleta; compra debita a carteira, já equipa, e a paleta é aplicada via `sprite.modulate` (`Player.apply_skin`, runner do menu).
+- **Meta-jogo:** `MetaMenu` (montado em código na cena do menu) abre LOJA/MISSÕES/ESTATÍSTICAS/CONFIGURAÇÕES; configurações de som/música/vibração persistem no `SaveData` e são aplicadas na hora (`AudioManager.set_sfx_enabled/set_music_enabled`, guarda em `Game._vibrate`). Idioma PT/EN/ES segue pendente (exige `TranslationServer` em todas as telas).
+
 ### Persistência
 
 `SaveData` usa `ConfigFile` em `user://save.cfg`:
 
 - `[progress] high_score`: recorde (validado quanto a tipo e faixa `0` a `999.999.999`).
 - `[tutorial] seen_jump`, `seen_slide`, `seen_dash`: dicas já exibidas (apenas `bool` verdadeiro é aceito; valores inválidos são ignorados).
+- `[economy] coins`: carteira de moedas (teto `999.999.999`).
+- `[stats] total_runs`, `total_distance_px`, `total_coins_earned`, `top_scores`: histórico (top 5 ordenado, valores inválidos filtrados).
+- `[skins] owned`/`equipped`: posse/equipamento validados contra o `SkinCatalog` (clássica sempre garantida).
+- `[settings] music_enabled`, `sfx_enabled`, `vibration_enabled`: toggles (não-bool volta ao padrão ligado).
+- `[missions] day`, `progress_<id>`, `claimed_<id>`: missões diárias com virada automática de dia.
+- `[medals] unlocked`: medalhas já alcançadas (IDs validados contra a tabela).
 
 O caminho fica em uma variável (`save_path`) para permitir testes com arquivos temporários sem tocar no save real. A gravação é atômica (`.tmp` + rename), preservando as duas seções. Saves antigos sem a seção `[tutorial]` continuam válidos. Falhas de leitura/escrita não interrompem o jogo (apenas aviso no log). O save é texto claro editável por desenho (jogo offline): a validação é sanidade contra corrupção, não integridade — nunca usá-lo como fonte autoritativa de placar online/economia sem validação no servidor.
 
 ### Testes
 
-`tests/smoke_test.gd` é uma cena headless que valida 322 verificações:
+`tests/smoke_test.gd` é uma cena headless que valida 388 verificações:
 
-- `SaveData`: novo recorde, empate/valor menor, persistência e recarga, rejeição de negativo, limite de sanidade, escrita atômica sem `.tmp` residual, tratamento de saves com tipo inválido, `NaN`, infinito, valor gigante e arquivo corrompido; dicas de tutorial (marcar, persistir, recarregar, ID desconhecido e valor inválido).
+- `SaveData`: novo recorde, empate/valor menor, persistência e recarga, rejeição de negativo, limite de sanidade, escrita atômica sem `.tmp` residual, tratamento de saves com tipo inválido, `NaN`, infinito, valor gigante e arquivo corrompido; dicas de tutorial (marcar, persistir, recarregar, ID desconhecido e valor inválido); Sprint 2 — `record_run` (carteira/stats/top 5/medallhas), missões (progresso, completar, resgatar uma vez, 3/dia, virada do dia), loja/skins (recusa sem saldo, compra+equipa, persistência) e reset total.
+- `AudioManager` (config.): toggles de SFX/música desligam, religar retoma a faixa pedida.
 - `SwipeDetector`: estado inativo/ativo, um ponteiro por vez, limiar mínimo, direção vertical/horizontal, uma ação por toque, soltura sem drag, cancelamento e ID de mouse.
 - `PassBonus`: folga vertical (separado/simétrico/sobreposição) e faixas de bônus nas bordas (limite/apertado/seguro, quase colisão do escorregão, folga zero/infinita) sem instanciar a cena.
 - `AudioManager`: todos os SFX e músicas carregados, loop da música, play/stop, troca de faixa, repetição sem reiniciar, efeito inexistente ignorado, pool de tamanho fixo, volumes-base originais (`-4 dB`/`-12 dB`) e níveis de RMS dos 10 WAVs (0,15 padrão, 0,11 para clique/quase e 0,06 para dash, sem saturação).
@@ -184,8 +207,8 @@ O caminho fica em uma variável (`save_path`) para permitir testes com arquivos 
 - `ScreenShake`: câmera ancorada no canto superior esquerdo, ativação, deslocamento e decaimento até zero.
 - `PlayerFx`: rajada e trilha de poeira criadas, trilha emitindo no chão e rajada disparando no pulo.
 - `ObstacleSpawner`: velocidade, pontuação, bônus, limites, primeiros obstáculos, desbloqueios, pesos, aumento contínuo da velocidade sem teto com aceleração de 5 px/s² após 3 min (inclusive após horas de jogo), intervalos da dificuldade máxima, prorrogação após 1 min 30 s (aceleração maior, intervalos mais curtos, chances de 50%/75%/100% para duplos e sequências, duplos no chão espaçados para exigir dash-cancel + novo pulo, sequências cima ↔ baixo e cadência de geração), e `stop()` (incluindo pausa do processamento dos obstáculos).
-- Integração da `game.tscn`: estado inicial, HUD, dicas e bônus, pausa pelo botão/`Esc`/Continuar e retomada, guarda de `resume()` durante a saída, reset de toque e pausa automática ao perder foco, tutorial contextual persistido, bônus de pulo nas três faixas (usando a menor folga durante a sobreposição, uma vez por obstáculo, com bônus e aviso), fallback de passagem não amostrada, quase colisão de escorregão (uma vez por obstáculo), tunneling a 10.000 px/s (hit varrido único), colisão → Game Over (tremor, parada da música, pontuação final no HUD e no painel, recorde salvo e persistido).
-- Integração do menu principal: árvore despausada, personagem correndo, botão JOGAR, música do menu, camada de transição ociosa, caminho inválido emitindo `transition_failed` sem travar e pedido duplicado durante transição ignorado (a troca válida é validada fora da suíte, pois substituiria a cena de testes).
+- Integração da `game.tscn`: estado inicial, HUD, dicas e bônus, pausa pelo botão/`Esc`/Continuar e retomada, guarda de `resume()` durante a saída, reset de toque e pausa automática ao perder foco, tutorial contextual persistido, bônus de pulo nas três faixas (usando a menor folga durante a sobreposição, uma vez por obstáculo, com bônus e aviso), fallback de passagem não amostrada, quase colisão de escorregão (uma vez por obstáculo), tunneling a 10.000 px/s (hit varrido único), coleta de moeda (+HUD), escudo absorvendo golpe + invulnerabilidade expirando, foguete da bazooka destruindo obstáculo (+bônus), ímã aproximando moeda, colisão → Game Over (tremor, parada da música, moedas creditadas, corrida nas estatísticas/top 5, medalha conforme a faixa, pontuação final no HUD e no painel, recorde salvo e persistido).
+- Integração do menu principal: árvore despausada, personagem correndo, botão JOGAR, música do menu, camada de transição ociosa, caminho inválido emitindo `transition_failed` sem travar e pedido duplicado durante transição ignorado (a troca válida é validada fora da suíte, pois substituiria a cena de testes); painéis de estatís­ticas/loja/configurações abrem com conteúdo, fecham, e a carteira aparece no menu.
 
 `tests/stress_test.gd` simula 10 minutos na prorrogação completa (36.000 passos de física, 398 ondas) e verifica que o número de obstáculos vivos fica limitado (máximo observado: 7), que todos são liberados após sair da tela e que velocidade/pontuação evoluem corretamente.
 
@@ -208,3 +231,5 @@ O caminho fica em uma variável (`save_path`) para permitir testes com arquivos 
 - O tremor de tela desloca apenas a camada de gameplay (jogador/obstáculos); o cenário em `CanvasLayer` permanece fixo.
 - Alocações por tick de física (`get_children()` em Game/Spawner e `Array[Rect2]` por obstáculo) e instanciação de obstáculo/`RectangleShape2D` por spawn seguem sem pooling/cache: o custo absoluto é baixo (máx. 7 obstáculos vivos no stress), mas o impacto em aparelho não foi medido — otimizar somente após profiling Android.
 - Os `StyleBox` de painel/botões estão duplicados entre `pause_menu.tscn`, `game_over.tscn` e `main_menu.tscn`; extrair um `Theme` compartilhado exige validação visual no editor ainda não feita.
+- Moeda, ícones de power-up e foguete são placeholders desenhados em código (`_draw`) e as skins são paletas `modulate` — aguardando sprites do designer; preços de skins, cadência de power-ups e chance de padrões de moeda ainda não foram balanceados em aparelho.
+- Idioma PT/EN/ES (`TranslationServer`) ainda não implementado: textos seguem hardcoded em PT-BR (pendência registrada no plano de sprints).

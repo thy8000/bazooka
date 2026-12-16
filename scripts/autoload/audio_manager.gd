@@ -25,6 +25,11 @@ const SFX_TRACKS := {
 	&"near_miss": "near_miss",
 	&"new_record": "new_record",
 	&"click": "click",
+	&"coin": "coin",
+	&"powerup": "powerup",
+	&"shield": "shield",
+	&"shoot": "shoot",
+	&"explosion": "explosion",
 }
 
 const MUSIC_TRACKS := {
@@ -47,11 +52,18 @@ var _music_player: AudioStreamPlayer
 var _current_music: StringName = &""
 var _music_tween: Tween
 var _playback_enabled: bool = true
+## Configurações do jogador (persistidas no SaveData, seção [settings]).
+var _sfx_enabled: bool = true
+var _music_enabled: bool = true
+## Última faixa solicitada (para retomar ao religar a música nas opções).
+var _requested_music: StringName = &""
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_playback_enabled = DisplayServer.get_name() != "headless"
+	_sfx_enabled = SaveData.sfx_enabled
+	_music_enabled = SaveData.music_enabled
 	_load_streams()
 	_build_sfx_pool()
 	_music_player = AudioStreamPlayer.new()
@@ -102,7 +114,7 @@ func play_sfx(sound: StringName, pitch_variation: float = 0.0) -> bool:
 	var stream: AudioStream = _sfx_streams.get(sound)
 	if stream == null or _sfx_pool.is_empty():
 		return false
-	if not _playback_enabled:
+	if not _sfx_enabled or not _playback_enabled:
 		return true
 	var player: AudioStreamPlayer = _pick_sfx_player()
 	player.stream = stream
@@ -126,11 +138,17 @@ func _pick_sfx_player() -> AudioStreamPlayer:
 ## a música. Trocar de faixa substitui o stream imediatamente (as trocas
 ## ocorrem durante o fade escuro de transição de cena).
 func play_music(track: StringName) -> bool:
-	if _current_music == track:
-		return true
 	var stream: AudioStream = _music_streams.get(track)
 	if stream == null:
 		return false
+	_requested_music = track
+	if not _music_enabled:
+		_current_music = &""
+		if _music_player != null and _music_player.playing:
+			_music_player.stop()
+		return true
+	if _current_music == track:
+		return true
 	_current_music = track
 	if not _playback_enabled:
 		return true
@@ -166,6 +184,30 @@ func bind_button(button: BaseButton) -> void:
 
 func get_current_music() -> StringName:
 	return _current_music
+
+
+## Liga/desliga os efeitos sonoros (configuração persistida no SaveData).
+func set_sfx_enabled(value: bool) -> void:
+	_sfx_enabled = value
+
+
+## Liga/desliga a música (configuração persistida no SaveData). Ao religar,
+## retoma a última faixa solicitada.
+func set_music_enabled(value: bool) -> void:
+	_music_enabled = value
+	if value:
+		if _requested_music != &"":
+			play_music(_requested_music)
+	else:
+		stop_music()
+
+
+func is_sfx_enabled() -> bool:
+	return _sfx_enabled
+
+
+func is_music_enabled() -> bool:
+	return _music_enabled
 
 
 func has_sfx(sound: StringName) -> bool:

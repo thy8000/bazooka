@@ -6,7 +6,7 @@ O jogo é horizontal (landscape), pensado para telas 16:9 e adaptável a diferen
 
 ## Estado atual
 
-O **MVP jogável** está implementado e a **Sprint 1 (polimento de gameplay e apresentação)** foi concluída:
+O **MVP jogável** está implementado; a **Sprint 1 (polimento)** e a **Sprint 2 (retenção e progressão)** foram concluídas:
 
 - Menu principal com cenário em movimento, personagem correndo e música própria.
 - Personagem controlável com animações de corrida, pulo e escorregão.
@@ -21,8 +21,12 @@ O **MVP jogável** está implementado e a **Sprint 1 (polimento de gameplay e ap
 - **Tutorial contextual** persistido: dicas de pulo, escorregão e dash-cancel aparecem uma única vez cada.
 - **Transições** com fade entre menu, jogo, reinício e Game Over.
 - Reinício da partida e volta ao menu.
+- **Moedas** em padrões por onda (arco sobre obstáculos do chão e linha sob o pendurado), creditadas na carteira ao fim da corrida; HUD mostra as moedas da corrida atual.
+- **Power-ups**: escudo (absorve um golpe), bazooka (foguetes que destroem obstáculos do chão por 6 s) e ímã (atraí moedas por 8 s).
+- **Missões diárias** (3 por dia, com recompensa em moedas), **medalhas** por pontuação (Bronze→Diamante) no Game Over e **estatísticas** (partidas, distância, top 5).
+- **Loja de skins** no menu (4 paletas via `modulate`, compradas/equipadas com moedas) e **configurações** de som, música e vibração (persistidas); reset total do progresso disponível.
 
-Ainda não fazem parte: exportação configurada para Android/iOS, ícone em alta resolução, moedas, power-ups, missões, skins, loja, anúncios e rankings online. O plano das próximas sprints está em [docs/plano-sprints.md](docs/plano-sprints.md) e o [roadmap](docs/roadmap.md).
+Ainda não fazem parte: publicação Android/iOS (Sprint 3), ícone em alta resolução, idioma PT/EN/ES, sprites finais do designer (moeda/power-ups são placeholders por desenho em código), anúncios e rankings online. O plano das sprints está em [docs/plano-sprints.md](docs/plano-sprints.md) e o [roadmap](docs/roadmap.md).
 
 ## Tecnologias
 
@@ -61,7 +65,7 @@ Deslizar para baixo no ar acelera a queda (dash) e já inicia o escorregão ao p
 
 ## Testes
 
-Os testes rodam sem interface gráfica. O `smoke_test` valida 322 verificações e cobre salvamento do recorde e dicas de tutorial (incluindo saves inválidos/corrompidos e escrita atômica), reconhecimento de swipe (`SwipeDetector`), cálculo puro de bônus (`PassBonus`), áudio (`AudioManager`, incluindo equalização de RMS e picos), movimentação do jogador, limites do dash, geometria dos obstáculos, tremor de tela, geração procedural, pausa (botão, `Esc` e guarda de transição), bônus de pulo (três faixas), quase colisão, tunneling em alta velocidade, tutorial contextual, partículas (`PlayerFx`), caminho inválido/guarda de `SceneTransition` e integração das cenas de jogo e menu. O `stress_test` simula 10 minutos de partida para verificar geração/liberação de obstáculos (8 verificações):
+Os testes rodam sem interface gráfica. O `smoke_test` valida 388 verificações e cobre salvamento do recorde, dicas e progressão da Sprint 2 (economia, estatísticas, missões/virada do dia, loja/skins e reset; incluindo saves inválidos/corrompidos e escrita atômica), reconhecimento de swipe (`SwipeDetector`), cálculo puro de bônus (`PassBonus`), áudio (`AudioManager`, incluindo equalização de RMS, picos e toggles de som/música), movimentação do jogador, limites do dash, geometria dos obstáculos, tremor de tela, geração procedural, moeda coletável, escudo/bazooka/ímã, pausa (botão, `Esc` e guarda de transição), bônus de pulo (três faixas), quase colisão, tunneling em alta velocidade, tutorial contextual, partículas (`PlayerFx`), caminho inválido/guarda de `SceneTransition`, painéis de meta-jogo e integração das cenas de jogo e menu. O `stress_test` simula 10 minutos de partida para verificar geração/liberação de obstáculos (8 verificações):
 
 ```bash
 godot --headless --path . res://tests/smoke_test.tscn

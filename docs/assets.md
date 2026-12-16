@@ -100,6 +100,11 @@ O pacote original não tinha áudio. Para não atrasar o polimento nem depender 
 | | `near_miss.wav` | Bônus de pulo no limite e quase colisão | 0,28 s |
 | | `new_record.wav` | Novo recorde | 0,85 s |
 | | `click.wav` | Clique em botões | 0,10 s |
+| | `coin.wav` | Coleta de moeda | 0,18 s |
+| | `powerup.wav` | Coleta de power-up | 0,35 s |
+| | `shield.wav` | Escudo absorvendo golpe | 0,20 s |
+| | `shoot.wav` | Disparo da bazooka | 0,18 s |
+| | `explosion.wav` | Explosão do foguete | 0,45 s |
 | `assets/audio/music/` | `menu_theme.wav` | Música do menu (loop) | 17,88 s |
 | | `run_theme.wav` | Música da corrida (loop) | 14,01 s |
 
@@ -110,7 +115,7 @@ godot --headless --path . --script res://tools/generate_audio.gd
 godot --headless --path . --import
 ```
 
-Os arquivos são **provisórios** e **equalizados na geração**: `tools/generate_audio.gd` normaliza a maioria das faixas para RMS `0,15`, clique e quase/no limite para RMS `0,11` e o dash para RMS `0,06`, todos com teto de pico `0,85` e sem saturação. Pulo, dash, clique e quase/no limite usam seno/triangular com ataques e releases suaves, ruído bem filtrado e passa-baixa para não soar estourados; os SFX são importados como PCM (`compress/mode=0`) e as músicas em QOA. Podem ser substituídos por sons licenciados ou produzidos sob medida mantendo os mesmos nomes e caminhos — nesse caso, equalize os novos arquivos também (o `AudioManager` usa `-4 dB` para SFX e `-12 dB` para música, sem overrides por som).
+Os arquivos são **provisórios** e **equalizados na geração**: `tools/generate_audio.gd` normaliza a maioria das faixas para RMS `0,15`, clique, moeda e quase/no limite para RMS `0,11` e o dash para RMS `0,06`, todos com teto de pico `0,85` e sem saturação. Pulo, dash, clique e quase/no limite usam seno/triangular com ataques e releases suaves, ruído bem filtrado e passa-baixa para não soar estourados; os SFX são importados como PCM (`compress/mode=0`) e as músicas em QOA. Podem ser substituídos por sons licenciados ou produzidos sob medida mantendo os mesmos nomes e caminhos — nesse caso, equalize os novos arquivos também (o `AudioManager` usa `-4 dB` para SFX e `-12 dB` para música, sem overrides por som).
 
 ## Observações e pendências de arte
 

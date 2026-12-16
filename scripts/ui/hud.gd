@@ -12,6 +12,7 @@ const BONUS_FADE_TIME := 0.55
 const BONUS_FADE_DELAY := 0.15
 
 @onready var score_label: Label = $Margin/TopBar/ScoreLabel
+@onready var coins_label: Label = $Margin/TopBar/CoinsLabel
 @onready var best_label: Label = $Margin/TopBar/BestLabel
 @onready var pause_button: Button = $Margin/TopBar/PauseButton
 @onready var hint_label: Label = $HintLabel
@@ -42,6 +43,11 @@ func set_high_score(value: int) -> void:
 		return
 	_shown_high_score = value
 	best_label.text = "RECORDE  %s" % GameConfig.format_score(value)
+
+
+## Moedas coletadas na corrida atual.
+func set_coins(value: int) -> void:
+	coins_label.text = "MOEDAS  %s" % GameConfig.format_score(value)
 
 
 ## Exibe uma dica contextual por alguns segundos, com fade de entrada e saída.
