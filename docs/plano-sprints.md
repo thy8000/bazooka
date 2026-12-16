@@ -99,7 +99,7 @@ Objetivo: dar progressão e recompensas de longo prazo. Os visuais novos são pl
   - **Escudo**: `Player.has_shield` + anel visual no `PlayerFx`; absorve um golpe (destrói o obstáculo, som/vibração) e abre 45 frames de invulnerabilidade.
   - **Ímã** (8 s): moedas a até 260 px são puxadas ao jogador.
 - [x] **2.3 Missões diárias e medalhas**
-  - 4 missões definidas (2000 m / 25 obstáculos / 50 moedas / 5 riscos), 3 sorteadas por dia com seed da data do sistema; progresso por corrida acumulado em `register_run`/`record_run` e resgate manual no painel de Missões; virada do dia zera progresso/resgates.
+  - 4 missões definidas (2000 m / 25 obstáculos / 50 moedas / 5 riscos), 3 sorteadas por dia com seed da data do sistema; progresso por corrida acumulado em `record_run` e resgate manual no painel de Missões; virada do dia zera progresso/resgates.
   - Medalhas por pontuação da corrida — Bronze 500, Prata 1500, Ouro 3000, Diamante 6000 — exibidas no Game Over e contadas nas Estatísticas.
 - [x] **2.4 Skins, loja, histórico e configurações** (painel `MetaMenu` construído em código, aberto pelos botões LOJA/MISSÕES/ESTATÍSTICAS/CONFIGURAÇÕES do menu)
   - 4 skins por paleta (`SkinCatalog`: Clássico grátis, Verde 150, Deserto 300, Dourado 600) aplicadas via `modulate` no menu e na partida; compra já equipa; posse/equipamento persistem.
@@ -118,7 +118,7 @@ Objetivo: dar progressão e recompensas de longo prazo. Os visuais novos são pl
 | `tools/generate_audio.gd` | Novos SFX: `coin`, `powerup`, `shield`, `shoot`, `explosion` |
 
 ### Validação
-- `tests/smoke_test.tscn`: **388 verificações, 0 falhas**, incluindo save da Sprint 2 (economia/record_run/missões/virada do dia/loja/skin/reset), toggles de áudio, coleta de moeda, absorção do escudo, foguete destruindo obstáculo, ímã aproximando moeda, crédito da carteira/top 5 no Game Over e abertura dos painéis do menu.
+- `tests/smoke_test.tscn`: **391 verificações, 0 falhas**, incluindo save da Sprint 2 (economia/record_run/missões/virada do dia/loja/skin/reset), toggles de áudio, coleta de moeda, absorção do escudo, foguete destruindo obstáculo, ímã aproximando moeda, crédito da carteira/top 5 no Game Over e abertura dos painéis do menu.
 - `tests/stress_test.tscn`: sem regressão no limite de nós vivos (spawner sem cenas de moeda/power-up nos testes de stress mantém o comportamento anterior).
 
 ### Pendências

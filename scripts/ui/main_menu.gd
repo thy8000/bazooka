@@ -30,11 +30,10 @@ func _ready() -> void:
 	stats_button.pressed.connect(func() -> void: meta_menu.open_mode(MetaMenu.MODE_STATS))
 	AudioManager.bind_button(settings_button)
 	settings_button.pressed.connect(func() -> void: meta_menu.open_mode(MetaMenu.MODE_SETTINGS))
-	meta_menu.closed.connect(_refresh_wallet)
+	meta_menu.closed.connect(_refresh_labels)
 	meta_menu.skin_changed.connect(_apply_skin)
 	SceneTransition.transition_failed.connect(_on_transition_failed)
-	high_score_label.text = "RECORDE  %s" % GameConfig.format_score(SaveData.high_score)
-	_refresh_wallet()
+	_refresh_labels()
 	_apply_skin(SaveData.get_equipped_skin())
 	get_viewport().size_changed.connect(_layout)
 	_layout()
@@ -59,8 +58,9 @@ func _on_transition_failed() -> void:
 	_starting = false
 
 
-func _refresh_wallet() -> void:
+func _refresh_labels() -> void:
 	wallet_label.text = "MOEDAS  %s" % GameConfig.format_score(SaveData.wallet_coins)
+	high_score_label.text = "RECORDE  %s" % GameConfig.format_score(SaveData.high_score)
 
 
 func _apply_skin(skin_id: String) -> void:

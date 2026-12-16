@@ -233,6 +233,12 @@ func _check_obstacle_passes() -> void:
 			if swept_rect.intersects(player_rect):
 				obstacle.try_hit()
 				break
+		if state != State.PLAYING:
+			# A colisão encerrou a partida neste frame: não avalia bônus restantes.
+			return
+		if not is_instance_valid(obstacle) or obstacle.is_queued_for_deletion():
+			# O escudo absorveu o golpe e destruiu o obstáculo.
+			continue
 		var overlapping := false
 		var gap_while_overlapping := INF
 		var fully_passed := true
@@ -491,6 +497,7 @@ func _on_viewport_resized() -> void:
 
 func _update_layout() -> void:
 	var view_size := get_viewport().get_visible_rect().size
+	var previous_ground_y := _ground_y
 	_ground_y = GameConfig.ground_y_for(view_size.y)
 
 	if player != null:
@@ -504,6 +511,10 @@ func _update_layout() -> void:
 		for child in obstacles_root.get_children():
 			if child is Obstacle:
 				child.position.y = _ground_y
+			elif child is Coin or child is PowerUp:
+				# Coletáveis têm altura própria em relação ao chão; acompanham
+				# apenas o deslocamento da linha do chão em um resize.
+				child.position.y += _ground_y - previous_ground_y
 
 
 func _view_width() -> float:

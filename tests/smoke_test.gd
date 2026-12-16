@@ -1089,18 +1089,29 @@ func _test_spawner() -> void:
 	late_spawner.queue_free()
 	late_root.queue_free()
 
+	var stop_coin: Coin = preload("res://scenes/prefabs/coin.tscn").instantiate()
+	root.add_child(stop_coin)
+	stop_coin.setup(100.0, 500.0, 400.0)
+	var stop_powerup: PowerUp = preload("res://scenes/prefabs/power_up.tscn").instantiate()
+	root.add_child(stop_powerup)
+	stop_powerup.setup(PowerUp.Kind.SHIELD, 120.0, 450.0, 400.0)
+
 	spawner.stop()
 	_check(not spawner.enabled, "stop desativa o gerador")
 	var all_stopped := true
 	var all_paused := true
-	for obstacle in root.get_children():
-		if obstacle is Obstacle:
-			if not is_zero_approx(obstacle.move_speed):
+	var collectibles_covered := 0
+	for child in root.get_children():
+		if child is Obstacle or child is Coin or child is PowerUp:
+			if child is Coin or child is PowerUp:
+				collectibles_covered += 1
+			if not is_zero_approx(child.move_speed):
 				all_stopped = false
-			if obstacle.is_physics_processing():
+			if child.is_physics_processing():
 				all_paused = false
-	_check(all_stopped, "stop imobiliza obstáculos existentes")
-	_check(all_paused, "stop pausa o processamento dos obstáculos")
+	_check(collectibles_covered == 2, "moeda e power-up presentes no teste de stop")
+	_check(all_stopped, "stop imobiliza obstáculos e coletáveis existentes")
+	_check(all_paused, "stop pausa o processamento dos obstáculos e coletáveis")
 
 	spawner.queue_free()
 	root.queue_free()
@@ -1317,6 +1328,19 @@ func _test_game_integration() -> void:
 	if is_instance_valid(coin):
 		coin.queue_free()
 
+	# Coletáveis acompanham a linha do chão ao redimensionar a tela.
+	var layout_coin: Coin = preload("res://scenes/prefabs/coin.tscn").instantiate()
+	game.obstacles_root.add_child(layout_coin)
+	game._ground_y -= 100.0
+	layout_coin.setup(game.player.position.x + 300.0, game._ground_y - 70.0, 0.0)
+	game._update_layout()
+	_check(
+		is_equal_approx(layout_coin.position.y, game._ground_y - 70.0),
+		"coletável acompanha a linha do chão ao redimensionar"
+	)
+	layout_coin.queue_free()
+	await get_tree().process_frame
+
 	# Escudo absorve um golpe, destrói o obstáculo e abre invulnerabilidade.
 	game.player.has_shield = true
 	var shield_rock: Obstacle = obstacle_scene.instantiate()
@@ -1483,8 +1507,15 @@ func _test_main_menu() -> void:
 		menu.meta_menu.get("_content_label").text.contains("Som"),
 		"configurações mostram os toggles de áudio"
 	)
+	var wallet_snapshot := SaveData.wallet_coins
+	var high_snapshot := SaveData.high_score
+	SaveData.wallet_coins = 77
+	SaveData.high_score = 4321
 	menu.meta_menu.close_panel()
 	_check(not menu.meta_menu.visible, "painel de meta fecha")
-	_check(menu.wallet_label.text.contains("MOEDAS"), "menu mostra a carteira de moedas")
+	_check(menu.wallet_label.text.contains("000077"), "fechar o painel atualiza a carteira do menu")
+	_check(menu.high_score_label.text.contains("004321"), "fechar o painel atualiza o recorde do menu")
+	SaveData.wallet_coins = wallet_snapshot
+	SaveData.high_score = high_snapshot
 	menu.queue_free()
 	await get_tree().process_frame
