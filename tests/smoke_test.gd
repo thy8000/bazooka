@@ -1687,6 +1687,13 @@ func _test_main_menu() -> void:
 	add_child(menu)
 	await get_tree().process_frame
 	_check(not get_tree().paused, "menu principal garante árvore despausada")
+	var menu_box: Control = menu.get_node("UI/Root/Center/MenuBox")
+	var menu_rect := menu_box.get_global_rect()
+	var view_height := get_viewport().get_visible_rect().size.y
+	_check(
+		menu_box.size.y <= 720.0 and menu_rect.position.y >= -0.01 and menu_rect.end.y <= view_height + 0.01,
+		"menu principal cabe na altura lógica de 720 px (altura %.0f)" % menu_box.size.y
+	)
 	_check(menu.runner.animation == &"run" and menu.runner.is_playing(), "personagem corre no menu")
 	_check(menu.start_button.visible, "botão JOGAR visível")
 	_check(AudioManager.get_current_music() == &"menu", "música do menu toca ao abrir o menu")

@@ -12,6 +12,7 @@ const MENU_SCROLL_SPEED := 180.0
 @onready var missions_button: Button = $UI/Root/Center/MenuBox/MissionsButton
 @onready var stats_button: Button = $UI/Root/Center/MenuBox/StatsButton
 @onready var settings_button: Button = $UI/Root/Center/MenuBox/SettingsButton
+@onready var keyboard_hint_label: Label = $UI/Root/Center/MenuBox/KeyboardHintLabel
 @onready var meta_menu: MetaMenu = $UI/MetaMenu
 
 var _starting: bool = false
@@ -35,6 +36,9 @@ func _ready() -> void:
 	SceneTransition.transition_failed.connect(_on_transition_failed)
 	_refresh_labels()
 	_apply_skin(SaveData.get_equipped_skin())
+	if DisplayServer.is_touchscreen_available():
+		# Em celular/tablet a dica de teclado não se aplica e libera espaço.
+		keyboard_hint_label.hide()
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 	runner.play(&"run")

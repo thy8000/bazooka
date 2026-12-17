@@ -7,9 +7,9 @@
 
 [sub_resource type="StyleBoxFlat" id="BtnGreenNormal"]
 content_margin_left = 26.0
-content_margin_top = 14.0
+content_margin_top = 8.0
 content_margin_right = 26.0
-content_margin_bottom = 14.0
+content_margin_bottom = 8.0
 bg_color = Color(0.29, 0.52, 0.18, 1)
 border_width_left = 3
 border_width_top = 3
@@ -23,9 +23,9 @@ corner_radius_bottom_left = 16
 
 [sub_resource type="StyleBoxFlat" id="BtnGreenHover"]
 content_margin_left = 26.0
-content_margin_top = 14.0
+content_margin_top = 8.0
 content_margin_right = 26.0
-content_margin_bottom = 14.0
+content_margin_bottom = 8.0
 bg_color = Color(0.36, 0.63, 0.23, 1)
 border_width_left = 3
 border_width_top = 3
@@ -39,9 +39,9 @@ corner_radius_bottom_left = 16
 
 [sub_resource type="StyleBoxFlat" id="BtnGreenPressed"]
 content_margin_left = 26.0
-content_margin_top = 14.0
+content_margin_top = 8.0
 content_margin_right = 26.0
-content_margin_bottom = 14.0
+content_margin_bottom = 8.0
 bg_color = Color(0.2, 0.37, 0.13, 1)
 border_width_left = 3
 border_width_top = 3
@@ -55,9 +55,9 @@ corner_radius_bottom_left = 16
 
 [sub_resource type="StyleBoxFlat" id="BtnGreenFocus"]
 content_margin_left = 26.0
-content_margin_top = 14.0
+content_margin_top = 8.0
 content_margin_right = 26.0
-content_margin_bottom = 14.0
+content_margin_bottom = 8.0
 bg_color = Color(0.36, 0.63, 0.23, 1)
 border_width_left = 4
 border_width_top = 4
@@ -105,7 +105,7 @@ mouse_filter = 2
 
 [node name="MenuBox" type="VBoxContainer" parent="UI/Root/Center"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 alignment = 1
 
 [node name="TitleLabel" type="Label" parent="UI/Root/Center/MenuBox"]
@@ -113,10 +113,10 @@ layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.82, 0.3, 1)
 theme_override_colors/font_outline_color = Color(0.17, 0.105, 0.055, 1)
 theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.35)
-theme_override_constants/outline_size = 18
-theme_override_constants/shadow_offset_x = 5
-theme_override_constants/shadow_offset_y = 7
-theme_override_font_sizes/font_size = 132
+theme_override_constants/outline_size = 14
+theme_override_constants/shadow_offset_x = 4
+theme_override_constants/shadow_offset_y = 5
+theme_override_font_sizes/font_size = 96
 text = "BAZOOKA"
 horizontal_alignment = 1
 
@@ -124,8 +124,8 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.956, 0.82, 1)
 theme_override_colors/font_outline_color = Color(0.17, 0.105, 0.055, 1)
-theme_override_constants/outline_size = 8
-theme_override_font_sizes/font_size = 28
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 22
 text = "ENDLESS RUNNER"
 horizontal_alignment = 1
 
@@ -133,8 +133,8 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.956, 0.82, 1)
 theme_override_colors/font_outline_color = Color(0.17, 0.105, 0.055, 1)
-theme_override_constants/outline_size = 8
-theme_override_font_sizes/font_size = 28
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 24
 text = "RECORDE  000000"
 horizontal_alignment = 1
 
@@ -142,18 +142,18 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.82, 0.3, 1)
 theme_override_colors/font_outline_color = Color(0.17, 0.105, 0.055, 1)
-theme_override_constants/outline_size = 8
-theme_override_font_sizes/font_size = 26
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 22
 text = "MOEDAS  000000"
 horizontal_alignment = 1
 
 [node name="Spacer" type="Control" parent="UI/Root/Center/MenuBox"]
-custom_minimum_size = Vector2(0, 10)
+custom_minimum_size = Vector2(0, 4)
 layout_mode = 2
 mouse_filter = 2
 
 [node name="StartButton" type="Button" parent="UI/Root/Center/MenuBox"]
-custom_minimum_size = Vector2(340, 86)
+custom_minimum_size = Vector2(340, 68)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_colors/font_color = Color(1, 0.956, 0.82, 1)
@@ -161,8 +161,8 @@ theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
 theme_override_colors/font_pressed_color = Color(0.9, 0.88, 0.75, 1)
 theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0.17, 0.105, 0.055, 1)
-theme_override_constants/outline_size = 8
-theme_override_font_sizes/font_size = 40
+theme_override_constants/outline_size = 7
+theme_override_font_sizes/font_size = 38
 theme_override_styles/normal = SubResource("BtnGreenNormal")
 theme_override_styles/hover = SubResource("BtnGreenHover")
 theme_override_styles/pressed = SubResource("BtnGreenPressed")
@@ -170,7 +170,7 @@ theme_override_styles/focus = SubResource("BtnGreenFocus")
 text = "JOGAR"
 
 [node name="ShopButton" type="Button" parent="UI/Root/Center/MenuBox"]
-custom_minimum_size = Vector2(340, 56)
+custom_minimum_size = Vector2(340, 46)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_colors/font_color = Color(1, 0.956, 0.82, 1)
@@ -178,8 +178,8 @@ theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
 theme_override_colors/font_pressed_color = Color(0.9, 0.88, 0.75, 1)
 theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0.17, 0.105, 0.055, 1)
-theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 26
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 22
 theme_override_styles/normal = SubResource("BtnGreenNormal")
 theme_override_styles/hover = SubResource("BtnGreenHover")
 theme_override_styles/pressed = SubResource("BtnGreenPressed")
@@ -187,7 +187,7 @@ theme_override_styles/focus = SubResource("BtnGreenFocus")
 text = "LOJA"
 
 [node name="MissionsButton" type="Button" parent="UI/Root/Center/MenuBox"]
-custom_minimum_size = Vector2(340, 56)
+custom_minimum_size = Vector2(340, 46)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_colors/font_color = Color(1, 0.956, 0.82, 1)
@@ -195,8 +195,8 @@ theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
 theme_override_colors/font_pressed_color = Color(0.9, 0.88, 0.75, 1)
 theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0.17, 0.105, 0.055, 1)
-theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 26
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 22
 theme_override_styles/normal = SubResource("BtnGreenNormal")
 theme_override_styles/hover = SubResource("BtnGreenHover")
 theme_override_styles/pressed = SubResource("BtnGreenPressed")
@@ -204,7 +204,7 @@ theme_override_styles/focus = SubResource("BtnGreenFocus")
 text = "MISSÕES"
 
 [node name="StatsButton" type="Button" parent="UI/Root/Center/MenuBox"]
-custom_minimum_size = Vector2(340, 56)
+custom_minimum_size = Vector2(340, 46)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_colors/font_color = Color(1, 0.956, 0.82, 1)
@@ -212,8 +212,8 @@ theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
 theme_override_colors/font_pressed_color = Color(0.9, 0.88, 0.75, 1)
 theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0.17, 0.105, 0.055, 1)
-theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 26
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 22
 theme_override_styles/normal = SubResource("BtnGreenNormal")
 theme_override_styles/hover = SubResource("BtnGreenHover")
 theme_override_styles/pressed = SubResource("BtnGreenPressed")
@@ -221,7 +221,7 @@ theme_override_styles/focus = SubResource("BtnGreenFocus")
 text = "ESTATÍSTICAS"
 
 [node name="SettingsButton" type="Button" parent="UI/Root/Center/MenuBox"]
-custom_minimum_size = Vector2(340, 56)
+custom_minimum_size = Vector2(340, 46)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_colors/font_color = Color(1, 0.956, 0.82, 1)
@@ -229,8 +229,8 @@ theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
 theme_override_colors/font_pressed_color = Color(0.9, 0.88, 0.75, 1)
 theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0.17, 0.105, 0.055, 1)
-theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 26
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 22
 theme_override_styles/normal = SubResource("BtnGreenNormal")
 theme_override_styles/hover = SubResource("BtnGreenHover")
 theme_override_styles/pressed = SubResource("BtnGreenPressed")
@@ -241,8 +241,8 @@ text = "CONFIGURAÇÕES"
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.956, 0.82, 1)
 theme_override_colors/font_outline_color = Color(0.17, 0.105, 0.055, 1)
-theme_override_constants/outline_size = 8
-theme_override_font_sizes/font_size = 22
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 18
 text = "Deslize para cima para pular
 Deslize para baixo para escorregar"
 horizontal_alignment = 1
@@ -251,8 +251,8 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.956, 0.82, 0.8)
 theme_override_colors/font_outline_color = Color(0.17, 0.105, 0.055, 0.9)
-theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 18
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 15
 text = "No computador: Espaço/↑ pular • ↓ escorregar"
 horizontal_alignment = 1
 
