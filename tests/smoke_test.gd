@@ -24,6 +24,7 @@ func _ready() -> void:
 	await _test_background()
 	await _test_fx()
 	await _test_spawner()
+	await _test_coin_patterns()
 	await _test_game_integration()
 	await _test_main_menu()
 	_print_summary()
@@ -1058,6 +1059,45 @@ func _test_spawner() -> void:
 	# obstáculos do que no patamar anterior aos 1 min 30 s.
 	var pre_root := Node2D.new()
 	add_child(pre_root)
+	# Ritmo logo ao entrar na prorrogação (1:30): intervalos já mais curtos e
+	# inimigos suficientes para manter 2–3 na tela ao mesmo tempo.
+	spawner.elapsed = spawner.OVERTIME_START + 0.01
+	var start_min := 1000.0
+	var start_max := 0.0
+	var start_sum := 0.0
+	for i in 300:
+		var start_interval := spawner._next_interval()
+		start_min = minf(start_min, start_interval)
+		start_max = maxf(start_max, start_interval)
+		start_sum += start_interval
+	var start_avg := start_sum / 300.0
+	_check(
+		start_min >= spawner.OVERTIME_GAP_START_MIN - 0.001
+		and start_max <= spawner.OVERTIME_GAP_START_MAX + 0.001,
+		"intervalos logo após 1:30 na faixa inicial da prorrogação (%.2f–%.2f s)" % [spawner.OVERTIME_GAP_START_MIN, spawner.OVERTIME_GAP_START_MAX]
+	)
+	_check(
+		start_avg < spawner.GAP_MIN_END,
+		"intervalo médio já cai ao entrar na prorrogação (%.2f s)" % start_avg
+	)
+	var visible_time: float = (GameConfig.VIEW_WIDTH + spawner.SPAWN_MARGIN - Obstacle.DESPAWN_X) / speed_at_overtime
+	var avg_enemies_on_screen: float = visible_time / start_avg * (1.0 + spawner.SPECIAL_CHANCE_START)
+	_check(
+		avg_enemies_on_screen >= 2.0 and avg_enemies_on_screen <= 3.5,
+		"após 1:30 há em média 2–3 inimigos na tela (%.1f)" % avg_enemies_on_screen
+	)
+	spawner.elapsed = spawner.OVERTIME_START + spawner.OVERTIME_GAP_RAMP
+	var ramp_min := 1000.0
+	var ramp_max := 0.0
+	for i in 200:
+		var ramp_interval := spawner._next_interval()
+		ramp_min = minf(ramp_min, ramp_interval)
+		ramp_max = maxf(ramp_max, ramp_interval)
+	_check(
+		ramp_min >= spawner.OVERTIME_GAP_MIN - 0.001 and ramp_max <= spawner.OVERTIME_GAP_MAX + 0.001,
+		"rampa da prorrogação atinge a faixa final em 2 min"
+	)
+
 	var pre_spawner: ObstacleSpawner = preload("res://scripts/game/obstacle_spawner.gd").new()
 	pre_spawner.obstacle_scene = preload("res://scenes/prefabs/obstacle.tscn")
 	add_child(pre_spawner)
@@ -1115,6 +1155,173 @@ func _test_spawner() -> void:
 
 	spawner.queue_free()
 	root.queue_free()
+	await get_tree().process_frame
+
+
+func _test_coin_patterns() -> void:
+	print("Padrões de moedas")
+	var root := Node2D.new()
+	add_child(root)
+	var spawner: ObstacleSpawner = preload("res://scripts/game/obstacle_spawner.gd").new()
+	spawner.coin_scene = preload("res://scenes/prefabs/coin.tscn")
+	spawner.obstacles_root = root
+	spawner._ground_y = 602.0
+	spawner._spawn_x = 1440.0
+	add_child(spawner)
+	spawner.set_physics_process(false)
+
+	_check(spawner.COIN_LINE_HEIGHT <= 53.0, "moedas sob o pendurado ficam ao alcance do escorregão")
+	spawner.current_speed = 420.0
+	var low_end := spawner._arc_coin_height(-124.0)
+	var low_peak := spawner._arc_coin_height(0.0)
+	spawner.current_speed = 1236.0
+	var high_end := spawner._arc_coin_height(-124.0)
+	var high_peak := spawner._arc_coin_height(0.0)
+	_check(low_peak > low_end + 50.0, "em baixa velocidade o arco é bem curvado (%.0f → %.0f)" % [low_end, low_peak])
+	_check(high_end > low_end + 50.0, "em alta velocidade os extremos sobem para acompanhar o pulo (%.0f vs %.0f)" % [high_end, low_end])
+	_check(
+		is_equal_approx(low_peak, high_peak) and is_equal_approx(spawner._arc_coin_height(124.0), high_end),
+		"arco de moedas é simétrico e tem ápice fixo"
+	)
+
+	# Padrão do soldado pendurado: centrado no obstáculo e na linha baixa.
+	spawner.current_speed = 800.0
+	for attempt in 30:
+		spawner.seed_rng(attempt + 1)
+		spawner._maybe_spawn_coin_pattern(ObstacleTypes.HANGING)
+		if root.get_child_count() > 0:
+			break
+	var hanging_coins := root.get_children()
+	var hanging_avg_x := 0.0
+	var hanging_all_low := hanging_coins.size() == spawner.COIN_PATTERN_COUNT
+	for child in hanging_coins:
+		if child is Coin:
+			hanging_avg_x += child.position.x
+			if not is_equal_approx(child.position.y, spawner._ground_y - spawner.COIN_LINE_HEIGHT):
+				hanging_all_low = false
+	_check(hanging_coins.size() == spawner.COIN_PATTERN_COUNT, "padrão do pendurado cria 5 moedas")
+	_check(
+		is_equal_approx(hanging_avg_x / float(spawner.COIN_PATTERN_COUNT), spawner._spawn_x) and hanging_all_low,
+		"moedas do pendurado ficam centradas e na linha baixa"
+	)
+	for child in hanging_coins:
+		child.queue_free()
+	await get_tree().process_frame
+
+	# Padrão de obstáculo do chão: arco centrado no obstáculo, simétrico.
+	for attempt in 30:
+		spawner.seed_rng(attempt + 1)
+		spawner.current_speed = 800.0
+		spawner._maybe_spawn_coin_pattern(ObstacleTypes.ROCK_A)
+		if root.get_child_count() > 0:
+			break
+	var arc_coins := root.get_children()
+	var arc_ok := arc_coins.size() == spawner.COIN_PATTERN_COUNT
+	if arc_ok:
+		for i in spawner.COIN_PATTERN_COUNT:
+			var arc_dx := (float(i) - float(spawner.COIN_PATTERN_COUNT - 1) / 2.0) * spawner.COIN_SPACING
+			var arc_coin := arc_coins[i] as Coin
+			if arc_coin == null \
+					or not is_equal_approx(arc_coin.position.x, spawner._spawn_x + arc_dx) \
+					or not is_equal_approx(arc_coin.position.y, spawner._ground_y - spawner._arc_coin_height(arc_dx)):
+				arc_ok = false
+	_check(arc_ok, "arco de moedas fica centrado no obstáculo com alturas do pulo")
+	for child in arc_coins:
+		child.queue_free()
+	await get_tree().process_frame
+
+	# Moedas neutras: linha reta no chão, no meio do intervalo entre ondas.
+	spawner.current_speed = 800.0
+	for attempt in 30:
+		spawner.seed_rng(attempt + 1)
+		spawner._maybe_spawn_neutral_coins(0.5, 1.0)
+		if root.get_child_count() > 0:
+			break
+	var neutral_nodes := root.get_children()
+	var neutral_ok := neutral_nodes.size() == spawner.NEUTRAL_COIN_COUNT
+	var neutral_avg_x := 0.0
+	if neutral_ok:
+		for child in neutral_nodes:
+			if child is Coin:
+				neutral_avg_x += child.position.x
+				if not is_equal_approx(child.position.y, spawner._ground_y - spawner.NEUTRAL_COIN_HEIGHT):
+					neutral_ok = false
+			else:
+				neutral_ok = false
+		var expected_center_x := spawner._spawn_x + (0.5 + 1.0 * 0.5) * spawner.current_speed
+		neutral_ok = neutral_ok and is_equal_approx(neutral_avg_x / float(spawner.NEUTRAL_COIN_COUNT), expected_center_x)
+	_check(neutral_ok, "moedas neutras nascem no meio do intervalo entre ondas")
+	for child in neutral_nodes:
+		child.queue_free()
+	await get_tree().process_frame
+
+	# Coleta real com física: pulo pega as 5 do arco em baixa e alta velocidade.
+	var world := Node2D.new()
+	add_child(world)
+	var player: Player = preload("res://scenes/prefabs/player.tscn").instantiate()
+	world.add_child(player)
+	player.position = Vector2(205.0, 602.0)
+	player.set_ground_y(602.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	spawner.obstacles_root = world
+	for speed_value in [420.0, 1236.0]:
+		var speed: float = speed_value
+		player.reset_state()
+		player.position = Vector2(205.0, 602.0)
+		spawner.current_speed = speed
+		var jump_frames := 25
+		var center_x := player.position.x + speed * (float(jump_frames) / 60.0)
+		var jumped_collected := [0]
+		for i in spawner.COIN_PATTERN_COUNT:
+			var dx := (float(i) - float(spawner.COIN_PATTERN_COUNT - 1) / 2.0) * spawner.COIN_SPACING
+			var coin: Coin = spawner._create_coin(center_x + dx, 602.0 - spawner._arc_coin_height(dx))
+			coin.collected.connect(func() -> void: jumped_collected[0] += 1)
+		player.jump()
+		for frame in 70:
+			await get_tree().physics_frame
+		_check(jumped_collected[0] == spawner.COIN_PATTERN_COUNT, "pulo coleta as 5 moedas do arco a %.0f px/s" % speed)
+		await get_tree().process_frame
+
+	# Rasteira pega as 5 moedas sob o pendurado.
+	player.reset_state()
+	player.position = Vector2(205.0, 602.0)
+	var slide_speed := 800.0
+	spawner.current_speed = slide_speed
+	var slide_center_x := player.position.x + slide_speed * (20.0 / 60.0)
+	var slid_collected := [0]
+	for i in spawner.COIN_PATTERN_COUNT:
+		var slide_dx := (float(i) - float(spawner.COIN_PATTERN_COUNT - 1) / 2.0) * spawner.COIN_SPACING
+		var slide_coin: Coin = spawner._create_coin(slide_center_x + slide_dx, 602.0 - spawner.COIN_LINE_HEIGHT)
+		slide_coin.collected.connect(func() -> void: slid_collected[0] += 1)
+	player.slide()
+	for frame in 50:
+		await get_tree().physics_frame
+	_check(slid_collected[0] == spawner.COIN_PATTERN_COUNT, "escorregão coleta as 5 moedas sob o pendurado")
+	await get_tree().process_frame
+
+	# Moedas neutras são coletadas correndo (sem pular).
+	player.reset_state()
+	player.position = Vector2(205.0, 602.0)
+	spawner.current_speed = 800.0
+	var neutral_collected := [0]
+	var neutral_start_x := player.position.x + 120.0
+	for i in spawner.NEUTRAL_COIN_COUNT:
+		var neutral_coin: Coin = spawner._create_coin(
+			neutral_start_x + i * spawner.NEUTRAL_COIN_SPACING,
+			602.0 - spawner.NEUTRAL_COIN_HEIGHT
+		)
+		neutral_coin.collected.connect(func() -> void: neutral_collected[0] += 1)
+	for frame in 35:
+		await get_tree().physics_frame
+	_check(
+		neutral_collected[0] == spawner.NEUTRAL_COIN_COUNT,
+		"moedas neutras são coletadas correndo (%d/%d)" % [neutral_collected[0], spawner.NEUTRAL_COIN_COUNT]
+	)
+	spawner.obstacles_root = root
+	spawner.queue_free()
+	root.queue_free()
+	world.queue_free()
 	await get_tree().process_frame
 
 

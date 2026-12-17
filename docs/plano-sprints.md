@@ -92,7 +92,7 @@ Objetivo: dar progressão e recompensas de longo prazo. Os visuais novos são pl
 ### Entregas
 - [x] **2.1 Moedas e coletáveis**
   - `Coin` (`scripts/game/coin.gd`, `scenes/prefabs/coin.tscn`): disco dourado girando, recolhido ao encostar no jogador, com SFX próprio (`coin.wav`, RMS suave).
-  - Padrões integrados ao `ObstacleSpawner` (45% das ondas): arco de 5 moedas sobre obstáculos do chão (recompensa o pulo) e linha baixa de 5 sob o pendurado (recompensa o escorregão).
+  - Padrões integrados ao `ObstacleSpawner` (45% das ondas): arco de 5 moedas centrado no obstáculo do chão, seguindo a parábola do pulo na velocidade atual (coleta 5/5 de 420 a 1600 px/s); linha de 5 moedas a 44 px sob o soldado pendurado (alcançável escorregando); e 4 moedas neutras em linha no chão no meio do intervalo entre ondas (70% das ondas, coletáveis correndo).
   - Carteira em `SaveData` (`[economy] coins`): moedas da corrida creditadas uma única vez no Game Over (`record_run`); HUD mostra `MOEDAS` da corrida.
 - [x] **2.2 Power-ups** (timer próprio: 1º aos 10 s, depois a cada 16–26 s; pesos escudo 40% / bazooka 35% / ímã 25%; pairam a 150 px do chão)
   - **Bazooka** (6 s): dispara a cada 0,7 s (`Projectile`); foguetes destroem obstáculos do chão à frente (+15 `BOOM!`, explosão + tremor leve). Não alcança o pendurado (altura do tiro).
@@ -118,7 +118,7 @@ Objetivo: dar progressão e recompensas de longo prazo. Os visuais novos são pl
 | `tools/generate_audio.gd` | Novos SFX: `coin`, `powerup`, `shield`, `shoot`, `explosion` |
 
 ### Validação
-- `tests/smoke_test.tscn`: **391 verificações, 0 falhas**, incluindo save da Sprint 2 (economia/record_run/missões/virada do dia/loja/skin/reset), toggles de áudio, coleta de moeda, absorção do escudo, foguete destruindo obstáculo, ímã aproximando moeda, crédito da carteira/top 5 no Game Over e abertura dos painéis do menu.
+- `tests/smoke_test.tscn`: **407 verificações, 0 falhas**, incluindo save da Sprint 2 (economia/record_run/missões/virada do dia/loja/skin/reset), toggles de áudio, coleta de moeda, padrões de moeda e coleta física no pulo/rasteira/moeda neutra, taxa de spawn pós-1:30 (2–3 inimigos na tela), absorção do escudo, foguete destruindo obstáculo, ímã aproximando moeda, crédito da carteira/top 5 no Game Over e abertura dos painéis do menu.
 - `tests/stress_test.tscn`: sem regressão no limite de nós vivos (spawner sem cenas de moeda/power-up nos testes de stress mantém o comportamento anterior).
 
 ### Pendências

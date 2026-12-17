@@ -37,7 +37,12 @@ const OVERTIME_SPEED_ACCELERATION := 4.0
 ## continuando sem teto.
 const LATE_SPEED_START := 180.0
 const LATE_SPEED_ACCELERATION := 5.0
-const OVERTIME_GAP_RAMP := 180.0
+## Ao entrar na prorrogação (1:30) os intervalos já caem para 0,74–0,94 s
+## (o suficiente para manter 2–3 inimigos visíveis na tela) e encurtam até
+## 0,58–0,78 s ao longo de 2 min.
+const OVERTIME_GAP_RAMP := 120.0
+const OVERTIME_GAP_START_MIN := 0.74
+const OVERTIME_GAP_START_MAX := 0.94
 const OVERTIME_GAP_MIN := 0.58
 const OVERTIME_GAP_MAX := 0.78
 ## Chance dos modificadores especiais (obstáculo duplo no chão e sequência
@@ -68,14 +73,23 @@ const UNLOCK_TANK_WAVE := 600
 const FIRST_SPAWN_DELAY := 1.6
 const SPAWN_MARGIN := 160.0
 
-## Moedas: padrão ligado à onda do obstáculo principal (arco sobre obstáculos
-## do chão, linha baixa sob o soldado pendurado).
+## Moedas: padrão ligado à onda do obstáculo principal, centrado no
+## obstáculo. Sobre obstáculos do chão o arco acompanha a altura do pulo na
+## velocidade atual (ápice ~215 px); sob o soldado pendurado a linha fica a
+## 44 px do chão para ser alcançada escorregando (hitbox baixa vai até 38 px
+## + 15 px de raio da moeda).
 const COIN_PATTERN_CHANCE := 0.45
 const COIN_PATTERN_COUNT := 5
 const COIN_SPACING := 62.0
-const COIN_ARC_PEAK := 190.0
-const COIN_ARC_BASE := 40.0
-const COIN_LINE_HEIGHT := 70.0
+const COIN_ARC_APEX_HEIGHT := 215.0
+const COIN_ARC_LIFT := 40.0
+const COIN_ARC_MIN_HEIGHT := 60.0
+const COIN_LINE_HEIGHT := 44.0
+## Moedas da "parte neutra": linha reta no chão entre duas ondas de obstáculos.
+const NEUTRAL_COIN_CHANCE := 0.7
+const NEUTRAL_COIN_COUNT := 4
+const NEUTRAL_COIN_SPACING := 56.0
+const NEUTRAL_COIN_HEIGHT := 52.0
 
 ## Power-ups: surgem em timer próprio, pairando a 150 px do chão (exige pulo).
 const FIRST_POWERUP_DELAY := 10.0
@@ -198,7 +212,9 @@ func _physics_process(delta: float) -> void:
 	_spawn_timer -= delta
 	if _spawn_timer <= 0.0:
 		var extra_delay := _spawn_obstacle()
-		_spawn_timer = extra_delay + _next_interval()
+		var interval := _next_interval()
+		_maybe_spawn_neutral_coins(extra_delay, interval)
+		_spawn_timer = extra_delay + interval
 
 	if power_up_scene != null:
 		_powerup_timer -= delta
@@ -302,8 +318,9 @@ func _create_obstacle(type_id: String, start_x: float) -> Obstacle:
 	return obstacle
 
 
-## Padrão de moedas da onda: arco sobre o obstáculo do chão (recompensa o
-## pulo) ou linha baixa sob o pendurado (recompensa o escorregão).
+## Padrão de moedas da onda: arco centrado sobre o obstáculo do chão
+## (recompensa o pulo) ou linha baixa centrada sob o pendurado (recompensa o
+## escorregão).
 func _maybe_spawn_coin_pattern(main_type: String) -> void:
 	if coin_scene == null or obstacles_root == null:
 		return
@@ -311,12 +328,37 @@ func _maybe_spawn_coin_pattern(main_type: String) -> void:
 		return
 	if main_type == ObstacleTypes.HANGING:
 		for i in COIN_PATTERN_COUNT:
-			_create_coin(_spawn_x + i * COIN_SPACING, _ground_y - COIN_LINE_HEIGHT)
+			var dx := (float(i) - float(COIN_PATTERN_COUNT - 1) / 2.0) * COIN_SPACING
+			_create_coin(_spawn_x + dx, _ground_y - COIN_LINE_HEIGHT)
 	else:
 		for i in COIN_PATTERN_COUNT:
-			var t := float(i) / float(maxi(COIN_PATTERN_COUNT - 1, 1))
-			var height := COIN_ARC_BASE + sin(t * PI) * (COIN_ARC_PEAK - COIN_ARC_BASE)
-			_create_coin(_spawn_x + i * COIN_SPACING, _ground_y - height)
+			var dx := (float(i) - float(COIN_PATTERN_COUNT - 1) / 2.0) * COIN_SPACING
+			_create_coin(_spawn_x + dx, _ground_y - _arc_coin_height(dx))
+
+
+## Altura (px acima do chão) da moeda no arco do pulo: segue a parábola do
+## pulo (ápice `COIN_ARC_APEX_HEIGHT`, gravidade do Player) no tempo em que a
+## moeda cruza o jogador — `dx / current_speed` — e sobe `COIN_ARC_LIFT` para
+## ficar na altura do corpo do personagem.
+func _arc_coin_height(dx: float) -> float:
+	var speed := maxf(current_speed, 1.0)
+	var time_offset := dx / speed
+	var feet_height := COIN_ARC_APEX_HEIGHT - 0.5 * Player.GRAVITY * time_offset * time_offset
+	return maxf(feet_height + COIN_ARC_LIFT, COIN_ARC_MIN_HEIGHT)
+
+
+## Moedas da parte neutra: surgem no meio do intervalo entre o último
+## obstáculo da onda atual e a próxima onda, fora do alcance dos dois.
+func _maybe_spawn_neutral_coins(extra_delay: float, interval: float) -> void:
+	if coin_scene == null or obstacles_root == null:
+		return
+	if _rng.randf() > NEUTRAL_COIN_CHANCE:
+		return
+	var mid_time := extra_delay + interval * 0.5
+	var center_x := _spawn_x + mid_time * current_speed
+	var first_x := center_x - float(NEUTRAL_COIN_COUNT - 1) / 2.0 * NEUTRAL_COIN_SPACING
+	for i in NEUTRAL_COIN_COUNT:
+		_create_coin(first_x + i * NEUTRAL_COIN_SPACING, _ground_y - NEUTRAL_COIN_HEIGHT)
 
 
 func _create_coin(start_x: float, center_y: float) -> Coin:
@@ -391,6 +433,6 @@ func _next_interval() -> float:
 		max_gap = lerpf(GAP_MAX_START, GAP_MAX_END, difficulty)
 	else:
 		var overtime := clampf((elapsed - OVERTIME_START) / OVERTIME_GAP_RAMP, 0.0, 1.0)
-		min_gap = lerpf(GAP_MIN_END, OVERTIME_GAP_MIN, overtime)
-		max_gap = lerpf(GAP_MAX_END, OVERTIME_GAP_MAX, overtime)
+		min_gap = lerpf(OVERTIME_GAP_START_MIN, OVERTIME_GAP_MIN, overtime)
+		max_gap = lerpf(OVERTIME_GAP_START_MAX, OVERTIME_GAP_MAX, overtime)
 	return _rng.randf_range(min_gap, max_gap)

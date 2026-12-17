@@ -21,7 +21,8 @@ O **MVP jogável** está implementado; a **Sprint 1 (polimento)** e a **Sprint 2
 - **Tutorial contextual** persistido: dicas de pulo, escorregão e dash-cancel aparecem uma única vez cada.
 - **Transições** com fade entre menu, jogo, reinício e Game Over.
 - Reinício da partida e volta ao menu.
-- **Moedas** em padrões por onda (arco sobre obstáculos do chão e linha sob o pendurado), creditadas na carteira ao fim da corrida; HUD mostra as moedas da corrida atual.
+- **Moedas** em padrões centrados por onda (arco que acompanha o pulo na velocidade atual sobre obstáculos do chão e linha baixa ao alcance do escorregão sob o pendurado), mais linhas neutras entre ondas; creditadas na carteira ao fim da corrida; HUD mostra as moedas da corrida atual.
+- **Dificuldade após 1:30:** intervalos de spawn caem para `0,74–0,94 s` e encurtam em 2 min até `0,58–0,78 s`, mantendo em média 2–3 inimigos visíveis na tela (com 50% de duplos/sequências no início da prorrogação).
 - **Power-ups**: escudo (absorve um golpe), bazooka (foguetes que destroem obstáculos do chão por 6 s) e ímã (atraí moedas por 8 s).
 - **Missões diárias** (3 por dia, com recompensa em moedas), **medalhas** por pontuação (Bronze→Diamante) no Game Over e **estatísticas** (partidas, distância, top 5).
 - **Loja de skins** no menu (4 paletas via `modulate`, compradas/equipadas com moedas) e **configurações** de som, música e vibração (persistidas); reset total do progresso disponível.
@@ -65,7 +66,7 @@ Deslizar para baixo no ar acelera a queda (dash) e já inicia o escorregão ao p
 
 ## Testes
 
-Os testes rodam sem interface gráfica. O `smoke_test` valida 391 verificações e cobre salvamento do recorde, dicas e progressão da Sprint 2 (economia, estatísticas, missões/virada do dia, loja/skins e reset; incluindo saves inválidos/corrompidos e escrita atômica), reconhecimento de swipe (`SwipeDetector`), cálculo puro de bônus (`PassBonus`), áudio (`AudioManager`, incluindo equalização de RMS, picos e toggles de som/música), movimentação do jogador, limites do dash, geometria dos obstáculos, tremor de tela, geração procedural, moeda coletável, escudo/bazooka/ímã, pausa (botão, `Esc` e guarda de transição), bônus de pulo (três faixas), quase colisão, tunneling em alta velocidade, tutorial contextual, partículas (`PlayerFx`), caminho inválido/guarda de `SceneTransition`, painéis de meta-jogo e integração das cenas de jogo e menu. O `stress_test` simula 10 minutos de partida para verificar geração/liberação de obstáculos (8 verificações):
+Os testes rodam sem interface gráfica. O `smoke_test` valida 407 verificações e cobre salvamento do recorde, dicas e progressão da Sprint 2 (economia, estatísticas, missões/virada do dia, loja/skins e reset; incluindo saves inválidos/corrompidos e escrita atômica), reconhecimento de swipe (`SwipeDetector`), cálculo puro de bônus (`PassBonus`), áudio (`AudioManager`, incluindo equalização de RMS, picos e toggles de som/música), movimentação do jogador, limites do dash, geometria dos obstáculos, tremor de tela, geração procedural, padrões de moeda (arco centrado no pulo, linha do escorregão e moedas neutras, com coleta física em várias velocidades), taxa de spawn pós-1:30, escudo/bazooka/ímã, pausa (botão, `Esc` e guarda de transição), bônus de pulo (três faixas), quase colisão, tunneling em alta velocidade, tutorial contextual, partículas (`PlayerFx`), caminho inválido/guarda de `SceneTransition`, painéis de meta-jogo e integração das cenas de jogo e menu. O `stress_test` simula 10 minutos de partida para verificar geração/liberação de obstáculos (8 verificações):
 
 ```bash
 godot --headless --path . res://tests/smoke_test.tscn
