@@ -103,6 +103,10 @@ func _physics_process(delta: float) -> void:
 	if state != State.PLAYING:
 		return
 	_check_obstacle_passes()
+	if state != State.PLAYING:
+		# A colisão pode ter encerrado a partida neste mesmo frame: não pode
+		# continuar e reescrever o cenário (scroll_speed) que o Game Over zerou.
+		return
 	_update_powerups(delta)
 	score = spawner.get_score()
 	hud.set_score(score)
@@ -398,6 +402,10 @@ func _on_player_hit(obstacle: Obstacle = null) -> void:
 	spawner.stop()
 	background.scroll_speed = 0.0
 	player.freeze()
+	for projectile in _projectiles:
+		if is_instance_valid(projectile):
+			projectile.queue_free()
+	_projectiles.clear()
 	AudioManager.stop_music()
 	AudioManager.play_sfx(&"hit")
 	_vibrate(HIT_VIBRATION_MS)

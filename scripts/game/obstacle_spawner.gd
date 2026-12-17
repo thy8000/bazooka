@@ -165,9 +165,15 @@ func stop() -> void:
 	if obstacles_root == null:
 		return
 	for child in obstacles_root.get_children():
-		if child is Obstacle or child is Coin or child is PowerUp:
+		if child is Obstacle:
 			child.move_speed = 0.0
 			child.set_physics_process(false)
+			# Congela a animação (ex.: tanque dirigindo, pendurado balançando).
+			child.animated_sprite.pause()
+		elif child is Coin or child is PowerUp:
+			child.move_speed = 0.0
+			child.set_physics_process(false)
+			child.set_process(false)
 
 
 ## Pontuação atual: distância percorrida mais bônus (ex.: quase colisões).

@@ -118,7 +118,7 @@ Objetivo: dar progressão e recompensas de longo prazo. Os visuais novos são pl
 | `tools/generate_audio.gd` | Novos SFX: `coin`, `powerup`, `shield`, `shoot`, `explosion` |
 
 ### Validação
-- `tests/smoke_test.tscn`: **407 verificações, 0 falhas**, incluindo save da Sprint 2 (economia/record_run/missões/virada do dia/loja/skin/reset), toggles de áudio, coleta de moeda, padrões de moeda e coleta física no pulo/rasteira/moeda neutra, taxa de spawn pós-1:30 (2–3 inimigos na tela), absorção do escudo, foguete destruindo obstáculo, ímã aproximando moeda, crédito da carteira/top 5 no Game Over e abertura dos painéis do menu.
+- `tests/smoke_test.tscn`: **410 verificações, 0 falhas**, incluindo congelamento do cenário/coletáveis no Game Over, save da Sprint 2 (economia/record_run/missões/virada do dia/loja/skin/reset), toggles de áudio, coleta de moeda, padrões de moeda e coleta física no pulo/rasteira/moeda neutra, taxa de spawn pós-1:30 (2–3 inimigos na tela), absorção do escudo, foguete destruindo obstáculo, ímã aproximando moeda, crédito da carteira/top 5 no Game Over e abertura dos painéis do menu.
 - `tests/stress_test.tscn`: sem regressão no limite de nós vivos (spawner sem cenas de moeda/power-up nos testes de stress mantém o comportamento anterior).
 
 ### Pendências

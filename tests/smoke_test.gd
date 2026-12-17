@@ -1152,6 +1152,7 @@ func _test_spawner() -> void:
 	_check(collectibles_covered == 2, "moeda e power-up presentes no teste de stop")
 	_check(all_stopped, "stop imobiliza obstáculos e coletáveis existentes")
 	_check(all_paused, "stop pausa o processamento dos obstáculos e coletáveis")
+	_check(not stop_coin.is_processing() and not stop_powerup.is_processing(), "stop pausa o giro/balanço dos coletáveis")
 
 	spawner.queue_free()
 	root.queue_free()
@@ -1633,6 +1634,15 @@ func _test_game_integration() -> void:
 	_check(game.hud.best_label.text.contains("%06d" % game.score), "HUD atualizado com o recorde")
 	_check(game.shake_camera.is_shaking(), "colisão dispara tremor de tela")
 	_check(AudioManager.get_current_music() == &"", "música para no Game Over")
+	_check(is_zero_approx(game.background.scroll_speed), "cenário para no Game Over")
+	var game_over_bg_offset: float = game.background._layers[0].offset
+	for frame in 10:
+		await get_tree().physics_frame
+	_check(
+		is_zero_approx(game.background.scroll_speed)
+		and is_equal_approx(game.background._layers[0].offset, game_over_bg_offset),
+		"cenário permanece congelado após o Game Over"
+	)
 	_check(SaveData.total_runs == runs_before + 1, "corrida registrada nas estatísticas")
 	_check(
 		SaveData.wallet_coins >= wallet_before + game.run_coins,

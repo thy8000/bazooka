@@ -115,7 +115,7 @@ Definidas em `obstacle_spawner.gd`:
 - Os dois primeiros obstáculos são sempre `rock_a` e `rock_b`, para apresentar o pulo.
 - Desbloqueios por pontuação: atirador (`60`), soldado pendurado (`160`), tanque (`320`), tanque com soldado (`600`).
 - Pesos: rochas `3.0` cada, atirador `2.2`, pendurado `2.4`, tanque `1.5`, tanque com soldado `1.1`.
-- No Game Over, o spawner para e imobiliza os obstáculos existentes; o jogador é congelado; a pontuação é enviada ao `SaveData`.
+- No Game Over, o spawner para e congela obstáculos/coletáveis (inclusive animações e giro), o cenário zera `scroll_speed`, foguetes pendentes são liberados, o jogador é congelado e a pontuação é enviada ao `SaveData`. O `_physics_process` volta a checar o estado logo após `_check_obstacle_passes()` para não reescrever `background.scroll_speed` no mesmo frame em que a colisão encerrou a partida.
 
 #### Prorrogação (após 1 min 30 s) e velocidade infinita
 
@@ -194,7 +194,7 @@ O caminho fica em uma variável (`save_path`) para permitir testes com arquivos 
 
 ### Testes
 
-`tests/smoke_test.gd` é uma cena headless que valida 407 verificações:
+`tests/smoke_test.gd` é uma cena headless que valida 410 verificações:
 
 - `SaveData`: novo recorde, empate/valor menor, persistência e recarga, rejeição de negativo, limite de sanidade, escrita atômica sem `.tmp` residual, tratamento de saves com tipo inválido, `NaN`, infinito, valor gigante e arquivo corrompido; dicas de tutorial (marcar, persistir, recarregar, ID desconhecido e valor inválido); Sprint 2 — `record_run` (carteira/stats/top 5/medalhas), missões (progresso, completar, resgatar uma vez, 3/dia, virada do dia), loja/skins (recusa sem saldo, compra+equipa, persistência) e reset total.
 - `AudioManager` (config.): toggles de SFX/música desligam, religar retoma a faixa pedida.
@@ -208,7 +208,7 @@ O caminho fica em uma variável (`save_path`) para permitir testes com arquivos 
 - `PlayerFx`: rajada e trilha de poeira criadas, trilha emitindo no chão e rajada disparando no pulo.
 - `Padrões de moedas` (cobertura adicionada no ajuste pós-Sprint 2): altura/curvatura do arco por velocidade, padrão do pendurado centrado e na linha baixa (≤ 53 px), arco centrado no obstáculo, moedas neutras no meio do intervalo, coleta física real das 5 moedas no pulo a 420 e 1236 px/s, rasteira sob o pendurado e moedas neutras correndo.
 - `ObstacleSpawner`: `stop()` também congela moedas e power-ups; velocidade, pontuação, bônus, limites, primeiros obstáculos, desbloqueios, pesos, aumento contínuo da velocidade sem teto com aceleração de 5 px/s² após 3 min (inclusive após horas de jogo), intervalos da dificuldade máxima, prorrogação após 1 min 30 s (aceleração maior, intervalos mais curtos, chances de 50%/75%/100% para duplos e sequências, duplos no chão espaçados para exigir dash-cancel + novo pulo, sequências cima ↔ baixo e cadência de geração), e `stop()` (incluindo pausa do processamento dos obstáculos).
-- Integração da `game.tscn`: estado inicial, HUD, dicas e bônus, pausa pelo botão/`Esc`/Continuar e retomada, guarda de `resume()` durante a saída, reset de toque e pausa automática ao perder foco, tutorial contextual persistido, bônus de pulo nas três faixas (usando a menor folga durante a sobreposição, uma vez por obstáculo, com bônus e aviso), fallback de passagem não amostrada, quase colisão de escorregão (uma vez por obstáculo), tunneling a 10.000 px/s (hit varrido único), coleta de moeda (+HUD), escudo absorvendo golpe + invulnerabilidade expirando, foguete da bazooka destruindo obstáculo (+bônus), ímã aproximando moeda, colisão → Game Over (tremor, parada da música, moedas creditadas, corrida nas estatísticas/top 5, medalha conforme a faixa, pontuação final no HUD e no painel, recorde salvo e persistido).
+- Integração da `game.tscn`: estado inicial, HUD, dicas e bônus, pausa pelo botão/`Esc`/Continuar e retomada, guarda de `resume()` durante a saída, reset de toque e pausa automática ao perder foco, tutorial contextual persistido, bônus de pulo nas três faixas (usando a menor folga durante a sobreposição, uma vez por obstáculo, com bônus e aviso), fallback de passagem não amostrada, quase colisão de escorregão (uma vez por obstáculo), tunneling a 10.000 px/s (hit varrido único), coleta de moeda (+HUD), escudo absorvendo golpe + invulnerabilidade expirando, foguete da bazooka destruindo obstáculo (+bônus), ímã aproximando moeda, colisão → Game Over (tremor, parada da música e do cenário — congelado após 10 frames, moedas creditadas, corrida nas estatísticas/top 5, medalha conforme a faixa, pontuação final no HUD e no painel, recorde salvo e persistido).
 - Integração do menu principal: árvore despausada, personagem correndo, botão JOGAR, música do menu, camada de transição ociosa, caminho inválido emitindo `transition_failed` sem travar e pedido duplicado durante transição ignorado (a troca válida é validada fora da suíte, pois substituiria a cena de testes); painéis de estatísticas/loja/configurações abrem com conteúdo, fecham, e a carteira aparece no menu.
 
 `tests/stress_test.gd` simula 10 minutos na prorrogação completa (36.000 passos de física, 398 ondas) e verifica que o número de obstáculos vivos fica limitado (máximo observado: 7), que todos são liberados após sair da tela e que velocidade/pontuação evoluem corretamente.
