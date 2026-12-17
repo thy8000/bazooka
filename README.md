@@ -27,7 +27,7 @@ O **MVP jogável** está implementado; a **Sprint 1 (polimento)** e a **Sprint 2
 - **Missões diárias** (3 por dia, com recompensa em moedas), **medalhas** por pontuação (Bronze→Diamante) no Game Over e **estatísticas** (partidas, distância, top 5).
 - **Loja de skins** no menu (4 paletas via `modulate`, compradas/equipadas com moedas) e **configurações** de som, música e vibração (persistidas); reset total do progresso disponível.
 
-Ainda não fazem parte: publicação Android/iOS (Sprint 3), ícone em alta resolução, idioma PT/EN/ES, sprites finais do designer (moeda/power-ups são placeholders por desenho em código), anúncios e rankings online. O plano das sprints está em [docs/plano-sprints.md](docs/plano-sprints.md) e o [roadmap](docs/roadmap.md).
+Ainda não fazem parte: publicação Android/iOS (Sprint 3 — há apenas preset/APK debug local), ícone em alta resolução, idioma PT/EN/ES, sprites finais do designer (moeda/power-ups são placeholders por desenho em código), anúncios e rankings online. O plano das sprints está em [docs/plano-sprints.md](docs/plano-sprints.md) e o [roadmap](docs/roadmap.md).
 
 ## Tecnologias
 
@@ -66,7 +66,7 @@ Deslizar para baixo no ar acelera a queda (dash) e já inicia o escorregão ao p
 
 ## Testes
 
-Os testes rodam sem interface gráfica. O `smoke_test` valida 411 verificações e cobre salvamento do recorde, dicas e progressão da Sprint 2 (economia, estatísticas, missões/virada do dia, loja/skins e reset; incluindo saves inválidos/corrompidos e escrita atômica), reconhecimento de swipe (`SwipeDetector`), cálculo puro de bônus (`PassBonus`), áudio (`AudioManager`, incluindo equalização de RMS, picos e toggles de som/música), movimentação do jogador, limites do dash, geometria dos obstáculos, tremor de tela, geração procedural, padrões de moeda (arco centrado no pulo, linha do escorregão e moedas neutras, com coleta física em várias velocidades), taxa de spawn pós-1:30, escudo/bazooka/ímã, pausa (botão, `Esc` e guarda de transição), bônus de pulo (três faixas), quase colisão, tunneling em alta velocidade, tutorial contextual, partículas (`PlayerFx`), caminho inválido/guarda de `SceneTransition`, painéis de meta-jogo e integração das cenas de jogo e menu. O `stress_test` simula 10 minutos de partida para verificar geração/liberação de obstáculos (8 verificações):
+Os testes rodam sem interface gráfica. O `smoke_test` valida 430 verificações e cobre salvamento do recorde, dicas e progressão da Sprint 2 (economia, estatísticas, missões diárias/virada do dia, loja/skins, `finish_run` em save único, reset com confirmação, recuperação de `.tmp`/`.bak`; incluindo saves inválidos/corrompidos e escrita atômica), reconhecimento de swipe (`SwipeDetector`), cálculo puro de bônus (`PassBonus`), áudio (`AudioManager`, incluindo equalização de RMS, picos e toggles sincronizados por sinal), movimentação do jogador, limites do dash, geometria dos obstáculos, tremor de tela, geração procedural, padrões de moeda (arco centrado no pulo, linha do escorregão e moedas neutras, com coleta física em várias velocidades), taxa de spawn pós-1:30, escudo/bazooka/ímã, coleta física de power-up, pausa (botão, `Esc` e guarda de transição), bônus de pulo (três faixas), quase colisão, tunneling em alta velocidade, tutorial contextual (`TutorialCoach`), partículas (`PlayerFx`), caminho inválido/guarda de `SceneTransition`, ações reais dos painéis de meta-jogo (comprar/equipar/resgatar/toggle/reset) e integração das cenas de jogo e menu. O `stress_test` simula 10 minutos de partida com obstáculos, moedas, power-ups, foguetes e ímã para verificar limites de nós vivos, ausência de órfãos e liberação (14 verificações):
 
 ```bash
 godot --headless --path . res://tests/smoke_test.tscn
@@ -95,16 +95,16 @@ bazooka/
 ├── scenes/
 │   ├── main_menu.tscn     # Cena principal
 │   ├── game.tscn          # Partida
-│   ├── prefabs/           # Jogador, obstáculo e cenário rolante reutilizáveis
-│   └── ui/                # HUD, Game Over e menu de pausa
+│   ├── prefabs/           # Jogador, obstáculo, moeda, power-up e cenário rolante
+│   └── ui/                # HUD, Game Over, menu de pausa e MetaMenu
 ├── scripts/
 │   ├── autoload/          # SaveData, AudioManager e SceneTransition
-│   ├── core/              # GameConfig, ObstacleTypes (configuração e tipos)
+│   ├── core/              # GameConfig, ObstacleTypes, InputBindings, SkinCatalog, Mission/Medal/StatsRules
 │   ├── fx/                # ScreenShake (tremor de tela)
-│   ├── game/              # Gameplay, obstáculos e spawner
+│   ├── game/              # Game, obstáculos/spawner, PowerUpSystem, Collectible (Coin/PowerUp), Projectile, PassBonus, TutorialCoach, RunResultFlow, ScoreCounter
 │   ├── input/             # SwipeDetector (reconhecimento de gestos)
 │   ├── player/            # Controle do personagem e PlayerFx (partículas)
-│   ├── ui/                # Menu, HUD, Game Over e menu de pausa
+│   ├── ui/                # Menu, HUD, Game Over, menu de pausa e MetaMenu
 │   └── world/             # Cenário com paralaxe
 ├── tests/                 # Testes de fumaça e de estresse headless
 ├── tools/                 # Extração de assets, animações e geração de áudio

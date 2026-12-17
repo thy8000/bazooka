@@ -49,7 +49,7 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	if not _shield_shown or _player == null:
 		return
-	var center := Vector2(0.0, -43.0)
+	var center := Vector2(0.0, Player.BODY_CENTER_Y)
 	draw_circle(center, 58.0, Color(0.35, 0.75, 1.0, 0.13))
 	draw_arc(center, 58.0, 0.0, TAU, 64, Color(0.5, 0.85, 1.0, 0.85), 4.0)
 

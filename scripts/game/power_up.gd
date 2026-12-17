@@ -1,15 +1,14 @@
 class_name PowerUp
-extends Area2D
+extends Collectible
 ## Power-up coletável: escudo (absorve um golpe), bazooka (dano temporário)
-## ou ímã (atraí moedas). Desenho placeholder por `_draw`, substituível por
-## sprite do designer mantendo `kind`/`setup`/sinal.
+## ou ímã (atrai moedas). Herda movimento/despawn de `Collectible`; ícones são
+## placeholders por `_draw`, substituíveis por sprite mantendo a API.
 
 signal collected(kind: Kind)
 
 enum Kind { SHIELD, BAZOOKA, MAGNET }
 
 const RADIUS := 26.0
-const DESPAWN_X := -520.0
 
 const KIND_COLORS := {
 	Kind.SHIELD: Color(0.3, 0.65, 1.0),
@@ -17,15 +16,24 @@ const KIND_COLORS := {
 	Kind.MAGNET: Color(0.75, 0.35, 0.95),
 }
 
+var _shield_points: PackedVector2Array = PackedVector2Array([
+	Vector2(-11.0, -12.0), Vector2(11.0, -12.0), Vector2(11.0, 2.0),
+	Vector2(0.0, 14.0), Vector2(-11.0, 2.0),
+])
+var _bazooka_rects: Array[Rect2] = [
+	Rect2(-13.0, -5.0, 24.0, 10.0),
+	Rect2(9.0, -7.0, 6.0, 14.0),
+	Rect2(-6.0, -11.0, 5.0, 7.0),
+]
+var _magnet_arc_points: PackedVector2Array = PackedVector2Array()
 var kind: Kind = Kind.SHIELD
-var move_speed: float = 0.0
-var taken: bool = false
-
-var _time: float = 0.0
 
 
-func _ready() -> void:
-	body_entered.connect(_on_body_entered)
+func _init() -> void:
+	# Pontos do arco da ferradura do ímã (ângulo de PI a TAU, centro 0,-2).
+	for i in 25:
+		var angle := PI + PI * float(i) / 24.0
+		_magnet_arc_points.append(Vector2(cos(angle) * 10.0, -2.0 + sin(angle) * 10.0))
 
 
 func setup(powerup_kind: Kind, start_x: float, center_y: float, speed: float) -> void:
@@ -35,66 +43,26 @@ func setup(powerup_kind: Kind, start_x: float, center_y: float, speed: float) ->
 	taken = false
 
 
-func _physics_process(delta: float) -> void:
-	if taken:
-		return
-	if move_speed > 0.0:
-		position.x -= move_speed * delta
-	if position.x < DESPAWN_X:
-		queue_free()
-
-
-func _process(delta: float) -> void:
-	_time += delta
-	queue_redraw()
-
-
 func _draw() -> void:
-	var bob := sin(_time * 3.0) * 4.0
-	var center := Vector2(0.0, bob)
+	var center := Vector2(0.0, sin(_time * 3.0) * 4.0)
 	var color: Color = KIND_COLORS[kind]
+	draw_set_transform(center, 0.0, Vector2.ONE)
 	# Medalha de fundo do ícone.
-	draw_circle(center, RADIUS, color)
-	draw_arc(center, RADIUS, 0.0, TAU, 40, Color(1.0, 1.0, 1.0, 0.55), 3.0)
+	draw_circle(Vector2.ZERO, RADIUS, color)
+	draw_arc(Vector2.ZERO, RADIUS, 0.0, TAU, 40, Color(1.0, 1.0, 1.0, 0.55), 3.0)
 	match kind:
 		Kind.SHIELD:
-			_draw_shield(center)
+			draw_colored_polygon(_shield_points, Color(1.0, 1.0, 1.0, 0.92))
 		Kind.BAZOOKA:
-			_draw_bazooka(center)
+			for rect in _bazooka_rects:
+				draw_rect(rect, Color(1.0, 1.0, 1.0, 0.92))
 		Kind.MAGNET:
-			_draw_magnet(center)
+			draw_polyline(_magnet_arc_points, Color(1.0, 1.0, 1.0, 0.92), 7.0)
+			draw_rect(Rect2(-13.5, -2.0, 7.0, 12.0), Color(1.0, 1.0, 1.0, 0.92))
+			draw_rect(Rect2(6.5, -2.0, 7.0, 12.0), Color(1.0, 1.0, 1.0, 0.92))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-func _draw_shield(center: Vector2) -> void:
-	var points := PackedVector2Array([
-		center + Vector2(-11.0, -12.0),
-		center + Vector2(11.0, -12.0),
-		center + Vector2(11.0, 2.0),
-		center + Vector2(0.0, 14.0),
-		center + Vector2(-11.0, 2.0),
-	])
-	draw_colored_polygon(points, Color(1.0, 1.0, 1.0, 0.92))
-
-
-func _draw_bazooka(center: Vector2) -> void:
-	# Tubo diagonal com boca mais larga na ponta.
-	var tube := Rect2(center + Vector2(-13.0, -5.0), Vector2(24.0, 10.0))
-	draw_rect(tube, Color(1.0, 1.0, 1.0, 0.92))
-	draw_rect(Rect2(center + Vector2(9.0, -7.0), Vector2(6.0, 14.0)), Color(1.0, 1.0, 1.0, 0.92))
-	draw_rect(Rect2(center + Vector2(-6.0, -11.0), Vector2(5.0, 7.0)), Color(1.0, 1.0, 1.0, 0.92))
-
-
-func _draw_magnet(center: Vector2) -> void:
-	# Ferradura: arco grosso com pontas brancas.
-	draw_arc(center + Vector2(0.0, -2.0), 10.0, PI, TAU, 24, Color(1.0, 1.0, 1.0, 0.92), 7.0)
-	draw_rect(Rect2(center + Vector2(-13.5, -2.0), Vector2(7.0, 12.0)), Color(1.0, 1.0, 1.0, 0.92))
-	draw_rect(Rect2(center + Vector2(6.5, -2.0), Vector2(7.0, 12.0)), Color(1.0, 1.0, 1.0, 0.92))
-
-
-func _on_body_entered(body: Node2D) -> void:
-	if taken:
-		return
-	if body is Player:
-		taken = true
-		collected.emit(kind)
-		queue_free()
+func _collect() -> void:
+	collected.emit(kind)
+	queue_free()

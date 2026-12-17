@@ -29,8 +29,15 @@ const HANGING_ROPE_WIDTH := 36.0
 const HANGING_ROPE_X := 2.0
 # A corda vai do topo do canvas até dentro da hitbox do soldado, sem deixar vão.
 const HANGING_ROPE_BOTTOM := -HANGING_GAP - 20.0
-const DESPAWN_X := -520.0
+const DESPAWN_X := GameConfig.DESPAWN_X
+## Meia-largura máxima de uma hitbox de obstáculo (tanque com 168 px). Usada
+## para descartar cedo obstáculos que ainda estão à direita do jogador.
+const MAX_HALF_WIDTH := 90.0
 const FALLBACK_TYPE := ObstacleTypes.ROCK_A
+
+## Cache de shapes retangulares por tamanho (recursos imutáveis compartilhados;
+## evita alocar um `RectangleShape2D` novo a cada obstáculo instanciado).
+static var _shape_cache: Dictionary = {}
 
 const STATIC_TYPES := {
 	ObstacleTypes.ROCK_A: {"texture": TEX_ROCK_A, "size": Vector2(54.0, 24.0), "center": Vector2(0.0, -12.0)},
@@ -105,6 +112,14 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 
 
+## Congela movimento e animação (Game Over / saída da pausa).
+func freeze() -> void:
+	move_speed = 0.0
+	set_physics_process(false)
+	if animated_sprite != null:
+		animated_sprite.pause()
+
+
 func _setup_static(config: Dictionary) -> void:
 	var texture: Texture2D = config.texture
 	animated_sprite.visible = false
@@ -150,19 +165,23 @@ func _setup_tank(spec: Dictionary) -> void:
 func _set_rope_collision() -> void:
 	var top := -HANGING_GAP - HANGING_CANVAS_SIZE.y
 	var bottom := HANGING_ROPE_BOTTOM
-	var shape := RectangleShape2D.new()
-	shape.size = Vector2(HANGING_ROPE_WIDTH, bottom - top)
-	rope_collision.shape = shape
+	rope_collision.shape = _shared_rect_shape(Vector2(HANGING_ROPE_WIDTH, bottom - top))
 	rope_collision.position = Vector2(HANGING_ROPE_X, (top + bottom) / 2.0)
 	rope_collision.disabled = false
 
 
 func _set_collision_shape(size: Vector2, center: Vector2) -> void:
-	var shape := RectangleShape2D.new()
-	shape.size = size
-	collision.shape = shape
+	collision.shape = _shared_rect_shape(size)
 	collision.position = center
 	collision.disabled = false
+
+
+static func _shared_rect_shape(size: Vector2) -> RectangleShape2D:
+	if not _shape_cache.has(size):
+		var shape := RectangleShape2D.new()
+		shape.size = size
+		_shape_cache[size] = shape
+	return _shape_cache[size]
 
 
 ## Registra uma folga vertical observada durante a passagem (mantém a menor).
@@ -202,26 +221,44 @@ func get_hit_rects() -> Array[Rect2]:
 
 
 func _append_shape_rect(rects: Array[Rect2], shape_node: CollisionShape2D) -> void:
-	var rect_shape := shape_node.shape as RectangleShape2D
-	if rect_shape == null or shape_node.disabled:
+	var rect := _rect_for_shape(shape_node)
+	if rect.size == Vector2.ZERO:
 		return
-	rects.append(Rect2(shape_node.global_position - rect_shape.size / 2.0, rect_shape.size))
+	rects.append(rect)
+
+
+func _rect_for_shape(shape_node: CollisionShape2D) -> Rect2:
+	if shape_node.disabled:
+		return Rect2()
+	var rect_shape := shape_node.shape as RectangleShape2D
+	if rect_shape == null:
+		push_warning("Obstacle espera RectangleShape2D em %s." % shape_node.name)
+		return Rect2()
+	return Rect2(shape_node.global_position - rect_shape.size / 2.0, rect_shape.size)
 
 
 ## Retângulos varridos: cada hitbox esticada do passo anterior até o atual.
 ## Em velocidades altas o obstáculo pode cruzar o jogador inteiro entre dois
 ## passos; cruzar este retângulo conta como colisão (ver `try_hit`).
 func get_swept_hit_rects() -> Array[Rect2]:
-	var swept: Array[Rect2] = []
 	var delta_x := prev_position_x - position.x
 	if is_zero_approx(delta_x):
 		return get_hit_rects()
-	for rect in get_hit_rects():
-		var prev_left := rect.position.x + delta_x
-		var swept_x := minf(rect.position.x, prev_left)
-		var swept_width := rect.size.x + absf(delta_x)
-		swept.append(Rect2(Vector2(swept_x, rect.position.y), Vector2(swept_width, rect.size.y)))
+	var swept: Array[Rect2] = []
+	_append_swept_rect(swept, collision, delta_x)
+	if not rope_collision.disabled:
+		_append_swept_rect(swept, rope_collision, delta_x)
 	return swept
+
+
+func _append_swept_rect(swept: Array[Rect2], shape_node: CollisionShape2D, delta_x: float) -> void:
+	var rect := _rect_for_shape(shape_node)
+	if rect.size == Vector2.ZERO:
+		return
+	var prev_left := rect.position.x + delta_x
+	var swept_x := minf(rect.position.x, prev_left)
+	var swept_width := rect.size.x + absf(delta_x)
+	swept.append(Rect2(Vector2(swept_x, rect.position.y), Vector2(swept_width, rect.size.y)))
 
 
 func _on_body_entered(body: Node2D) -> void:

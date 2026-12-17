@@ -1,5 +1,7 @@
 # Auditoria de clean code e arquitetura
 
+> **Snapshot histórico (15/12/2026):** números de testes, achados e recomendações referem-se ao estado do projeto nessa data e não refletem as sprints/correções posteriores.
+
 **Data:** 15/12/2026  
 **Branch:** `dev-auditoria-arquitetura` (criada a partir de `dev` em `e0a0e71`)  
 **Escopo:** todo o código-fonte, cenas, ferramentas e testes do projeto Bazooka (Godot 4.8, GDScript).

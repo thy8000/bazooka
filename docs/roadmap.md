@@ -29,7 +29,7 @@ O desenvolvimento foi dividido em etapas pequenas, priorizando um núcleo jogáv
 - [x] Sistema de colisão justo (hitboxes ajustadas).
 - [x] Pontuação por distância e recorde salvo localmente.
 - [x] Tela de Game Over com reinício e retorno ao menu.
-- [x] Testes de fumaça headless (200 verificações) e teste de estresse de 10 min simulados.
+- [x] Testes de fumaça headless (200 verificações na época; 430 atualmente) e teste de estresse de 10 min simulados (14 verificações atuais).
 - [x] Auditoria de clean code e arquitetura (ver `docs/auditoria-arquitetura.md`).
 - [x] Validação visual em 1280×720 (menu, gameplay, pulo, escorregão, Game Over e todos os obstáculos).
 
@@ -44,16 +44,16 @@ O desenvolvimento foi dividido em etapas pequenas, priorizando um núcleo jogáv
 - [x] Tela de pausa (botão no HUD, `Esc`/`P` e pausa automática ao perder foco) e tutorial contextual persistido (dicas de pulo, escorregão e dash-cancel).
 - [ ] Testar em proporções 20:9, 19.5:9 e 4:3.
 - [x] Bônus de passagem com aviso no HUD: pulo por folga (`PULO SEGURO` +5, `PULO APERTADO` +15, `PULO NO LIMITE!` +30) e quase colisão ao escorregar (+10).
-- [x] Auditoria de segurança, performance e estabilidade (ver `docs/auditoria.md`).
+- [x] Auditoria de segurança, performance e estabilidade (ver `docs/auditoria.md` — snapshot de 15/12) e revisão de qualidade/segurança/performance/arquitetura em 4 lentes (17/12), com correções aplicadas e documentadas em `docs/arquitetura.md`/`docs/plano-sprints.md`.
 
 > Plano detalhado das 3 sprints (polimento → retenção → publicação): [plano-sprints.md](plano-sprints.md).
 
 ## Etapa 4 — Build Android e publicação
 
-- [ ] Instalar Android Studio/Android SDK, JDK e templates de exportação do Godot 4.8.
-- [ ] Criar `export_presets.cfg` para Android (sem credenciais versionadas).
-- [ ] Configurar pacote (`com.thy8000.bazooka` ou domínio definitivo), versão e assinatura.
-- [ ] Adaptar ícone, splash, orientação e safe areas (entalhes/notch).
+- [x] SDK Android, JDK 17 e templates do Godot 4.8 instalados nesta máquina.
+- [x] Preset Android local (`export_presets.cfg`, ignorado pelo git) gerando `build/bazooka-debug.apk`.
+- [ ] Configurar pacote/versão definitivos e assinatura de release (keystore própria, AAB).
+- [ ] Adaptar ícone adaptativo, splash, orientação landscape e safe areas (entalhes/notch).
 - [ ] Gerar AAB assinado e testar em aparelho físico.
 - [ ] Criar política de privacidade e ficha na Google Play Console.
 

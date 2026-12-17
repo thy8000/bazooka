@@ -20,6 +20,7 @@ const BONUS_FADE_DELAY := 0.15
 
 var _shown_score: int = -1
 var _shown_high_score: int = -1
+var _shown_coins: int = -1
 var _hint_tween: Tween
 var _bonus_tween: Tween
 
@@ -47,6 +48,9 @@ func set_high_score(value: int) -> void:
 
 ## Moedas coletadas na corrida atual.
 func set_coins(value: int) -> void:
+	if value == _shown_coins:
+		return
+	_shown_coins = value
 	coins_label.text = "MOEDAS  %s" % GameConfig.format_score(value)
 
 

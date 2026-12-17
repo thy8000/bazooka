@@ -1,5 +1,7 @@
 # Auditoria técnica — segurança, performance e estabilidade
 
+> **Snapshot histórico (15/12/2026):** números de testes, achados e recomendações referem-se ao estado do projeto nessa data e não refletem as sprints/correções posteriores.
+
 **Data:** 15/12/2026  
 **Branch:** `dev-auditoria` (criada a partir de `dev` em `ace377d`)  
 **Escopo:** projeto Bazooka completo (Godot 4.8, GDScript, endless runner 2D offline para mobile).

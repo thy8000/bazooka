@@ -1,36 +1,37 @@
 extends Node2D
-## Cena principal de gameplay: coordena jogador, cenário, obstáculos,
-## pontuação, feedback (áudio, partículas, tremor), gestos de toque/teclado,
-## pausa, tutorial contextual e a transição para o Game Over.
+## Cena principal de gameplay: coordenadora da partida. Delega regras puras
+## para `PassBonus`, `TutorialCoach` e `RunResultFlow`, power-ups/foguetes para
+## `PowerUpSystem` e entrada para `SwipeDetector`/`InputBindings`.
 
 enum State { PLAYING, GAME_OVER, PAUSED }
 
-## Power-ups: durações (s), cadência da bazooka e bônus por explosão.
-const BAZOOKA_DURATION := 6.0
-const BAZOOKA_FIRE_INTERVAL := 0.7
-const PROJECTILE_SPEED := 1500.0
-const PROJECTILE_SIZE := Vector2(48.0, 48.0)
-const EXPLOSION_BONUS := 15
-const MAGNET_DURATION := 8.0
-const MAGNET_RADIUS := 260.0
-const MAGNET_PULL_SPEED := 900.0
+## Constante mantida como fachada para bônus de explosão (regra no sistema).
+const EXPLOSION_BONUS := PowerUpSystem.EXPLOSION_BONUS
 ## Frames de invulnerabilidade após o escudo absorver um golpe (~0,75 s).
 const SHIELD_INVULN_FRAMES := 45
-## Tremor de tela e flash no impacto da colisão.
+## Feedback de colisão, escudo e explosão.
 const HIT_SHAKE_STRENGTH := 14.0
 const HIT_SHAKE_DURATION := 0.35
+const SHIELD_SHAKE_STRENGTH := 5.0
+const SHIELD_SHAKE_DURATION := 0.15
+const EXPLOSION_SHAKE_STRENGTH := 7.0
+const EXPLOSION_SHAKE_DURATION := 0.2
 const IMPACT_FLASH_COLOR := Color(1.0, 0.86, 0.7, 0.55)
 const IMPACT_FLASH_DURATION := 0.28
-## Vibração no Android (ms): leve no dash e mais forte na colisão.
+## Vibração no Android (ms).
 const DASH_VIBRATION_MS := 18
 const HIT_VIBRATION_MS := 120
-## Dica contextual exibida por alguns segundos.
-const TUTORIAL_HINT_DURATION := 2.4
-## Atraso do som de novo recorde para não competir com o som de colisão.
+const POWERUP_VIBRATION_MS := 30
+const SHIELD_ABSORB_VIBRATION_MS := 50
+const EXPLOSION_VIBRATION_MS := 40
+## Texto/duração das dicas e atraso do som de novo recorde.
+const TUTORIAL_HINT_DURATION := TutorialCoach.HINT_DURATION
 const NEW_RECORD_SFX_DELAY := 0.3
-const TUTORIAL_TEXT_JUMP := "Deslize para cima para pular"
-const TUTORIAL_TEXT_SLIDE := "Deslize para baixo para escorregar"
-const TUTORIAL_TEXT_DASH := "No ar, deslize para baixo para cair rápido"
+const SHIELD_ACTIVATED_LABEL := "ESCUDO ATIVADO!"
+const SHIELD_ABSORBED_LABEL := "ESCUDO ABSORVEU!"
+const BAZOOKA_LABEL := "BAZOOKA!"
+const MAGNET_LABEL := "ÍMÃ!"
+const EXPLOSION_LABEL := "BOOM!"
 
 @onready var background: ScrollingBackground = $Background
 @onready var obstacles_root: Node2D = $Obstacles
@@ -44,21 +45,19 @@ const TUTORIAL_TEXT_DASH := "No ar, deslize para baixo para cair rápido"
 
 var state: State = State.PLAYING
 var score: int = 0
-## Contadores da corrida atual (creditados no Game Over via `record_run`).
+## Contadores da corrida atual (creditados no Game Over via `RunResultFlow`).
 var run_coins: int = 0
 var cleared_count: int = 0
 var near_count: int = 0
-var magnet_time_left: float = 0.0
-var bazooka_time_left: float = 0.0
+## Sistema de power-ups/foguetes/ímã (criado em `_ready`).
+var powerups: PowerUpSystem
 
 var _ground_y: float = GameConfig.ground_y_for(GameConfig.VIEW_HEIGHT)
 var _swipe := SwipeDetector.new()
 var _leaving: bool = false
 var _spawned_count: int = 0
 var _flash_tween: Tween
-var _fire_timer: float = 0.0
 var _invuln_frames_left: int = 0
-var _projectiles: Array[Projectile] = []
 
 
 func _ready() -> void:
@@ -66,6 +65,7 @@ func _ready() -> void:
 	background.scroll_speed = 0.0
 	game_over.hide()
 	pause_menu.hide()
+	impact_flash.visible = false
 	impact_flash.color = Color(IMPACT_FLASH_COLOR.r, IMPACT_FLASH_COLOR.g, IMPACT_FLASH_COLOR.b, 0.0)
 	game_over.restart_requested.connect(_on_restart_requested)
 	game_over.menu_requested.connect(_on_menu_requested)
@@ -80,6 +80,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_on_viewport_resized)
 	SceneTransition.transition_failed.connect(_on_transition_failed)
 	_connect_player_feedback()
+	_setup_powerups()
 
 	_update_layout()
 	hud.set_score(0)
@@ -88,6 +89,16 @@ func _ready() -> void:
 	spawner.start(obstacles_root, _ground_y, _view_width())
 	background.scroll_speed = spawner.current_speed
 	AudioManager.play_music(&"run")
+
+
+func _setup_powerups() -> void:
+	powerups = PowerUpSystem.new()
+	powerups.name = "PowerUps"
+	add_child(powerups)
+	powerups.setup(player, obstacles_root)
+	powerups.activated.connect(_on_powerup_activated)
+	powerups.projectile_fired.connect(_on_projectile_fired)
+	powerups.obstacle_exploded.connect(_on_obstacle_exploded)
 
 
 func _connect_player_feedback() -> void:
@@ -107,7 +118,7 @@ func _physics_process(delta: float) -> void:
 		# A colisão pode ter encerrado a partida neste mesmo frame: não pode
 		# continuar e reescrever o cenário (scroll_speed) que o Game Over zerou.
 		return
-	_update_powerups(delta)
+	powerups.update(delta)
 	score = spawner.get_score()
 	hud.set_score(score)
 	background.scroll_speed = spawner.current_speed
@@ -141,11 +152,11 @@ func _unhandled_input(event: InputEvent) -> void:
 func _handle_key(keycode: Key) -> void:
 	match state:
 		State.PLAYING:
-			if keycode == KEY_SPACE or keycode == KEY_UP or keycode == KEY_W:
+			if InputBindings.is_jump_key(keycode):
 				player.jump()
-			elif keycode == KEY_DOWN or keycode == KEY_S:
+			elif InputBindings.is_slide_key(keycode):
 				player.slide()
-			elif keycode == KEY_ESCAPE or keycode == KEY_P:
+			elif InputBindings.is_pause_key(keycode):
 				pause()
 		State.GAME_OVER:
 			if keycode == KEY_R:
@@ -196,16 +207,13 @@ func _on_obstacle_spawned(obstacle: Obstacle) -> void:
 	_maybe_show_tutorial_hint(obstacle)
 
 
-## Mostra cada dica contextual apenas uma vez (persistido no SaveData).
+## Mostra cada dica contextual apenas uma vez (persistida no SaveData).
 func _maybe_show_tutorial_hint(obstacle: Obstacle) -> void:
 	if state != State.PLAYING:
 		return
-	if obstacle.type_id == ObstacleTypes.HANGING:
-		_try_show_hint(SaveData.HINT_SLIDE, TUTORIAL_TEXT_SLIDE)
-	elif _spawned_count == 1:
-		_try_show_hint(SaveData.HINT_JUMP, TUTORIAL_TEXT_JUMP)
-	if spawner.get_elapsed() >= spawner.OVERTIME_START:
-		_try_show_hint(SaveData.HINT_DASH, TUTORIAL_TEXT_DASH)
+	var hints := TutorialCoach.hints_for(obstacle.type_id, _spawned_count, spawner.is_overtime())
+	for hint in hints:
+		_try_show_hint(String(hint["id"]), String(hint["text"]))
 
 
 func _try_show_hint(hint_id: String, text: String) -> void:
@@ -217,11 +225,9 @@ func _try_show_hint(hint_id: String, text: String) -> void:
 
 ## Acompanha a passagem de cada obstáculo pelo jogador e pontua uma única vez
 ## quando ele termina de passar. A folga considerada é a MENOR durante toda a
-## sobreposição horizontal (não apenas no fim da passagem, que em pulos já
-## está grande ou zerada); o cálculo puro do bônus vive em `PassBonus` e aqui
-## só aplicamos os efeitos (pontos, HUD, som). O retângulo varrido também
-## cobre o tunneling em velocidades extremas, quando o obstáculo cruzaria o
-## jogador inteiro entre dois passos de física.
+## sobreposição horizontal; o cálculo puro do bônus vive em `PassBonus` e aqui
+## só aplicamos os efeitos (pontos, HUD, som). O retângulo varrido cobre o
+## tunneling em velocidades extremas.
 func _check_obstacle_passes() -> void:
 	var player_rect := player.get_hit_rect()
 	for child in obstacles_root.get_children():
@@ -229,6 +235,9 @@ func _check_obstacle_passes() -> void:
 			continue
 		var obstacle := child as Obstacle
 		if obstacle.is_pass_checked():
+			continue
+		# Obstáculo ainda à direita do jogador não pode colidir nem pontuar.
+		if obstacle.position.x - Obstacle.MAX_HALF_WIDTH > player_rect.end.x:
 			continue
 		var hit_rects := obstacle.get_hit_rects()
 		if hit_rects.is_empty():
@@ -265,11 +274,10 @@ func _check_obstacle_passes() -> void:
 		if clearance > 0.0 and not is_inf(clearance):
 			cleared_count += 1
 		var result := PassBonus.evaluate(clearance, obstacle.type_id == ObstacleTypes.HANGING)
-		var points := int(result.points)
-		if bool(result.play_sound):
+		if result.play_sound:
 			near_count += 1
-		if points > 0:
-			_register_bonus(points, String(result.label), bool(result.play_sound))
+		if result.points > 0:
+			_register_bonus(result.points, result.label, result.play_sound)
 
 
 func _current_pass_gap(player_rect: Rect2, hit_rects: Array[Rect2]) -> float:
@@ -303,120 +311,79 @@ func _on_powerup_spawned(powerup: PowerUp) -> void:
 
 
 func _on_powerup_collected(kind: PowerUp.Kind) -> void:
+	powerups.collect(kind)
+
+
+func _on_powerup_activated(kind: PowerUp.Kind) -> void:
 	match kind:
 		PowerUp.Kind.SHIELD:
-			player.has_shield = true
-			hud.show_bonus("ESCUDO!")
+			hud.show_bonus(SHIELD_ACTIVATED_LABEL)
 		PowerUp.Kind.BAZOOKA:
-			bazooka_time_left = BAZOOKA_DURATION
-			_fire_timer = 0.0
-			hud.show_bonus("BAZOOKA!")
+			hud.show_bonus(BAZOOKA_LABEL)
 		PowerUp.Kind.MAGNET:
-			magnet_time_left = MAGNET_DURATION
-			hud.show_bonus("ÍMÃ!")
+			hud.show_bonus(MAGNET_LABEL)
 	AudioManager.play_sfx(&"powerup")
-	_vibrate(30)
+	_vibrate(POWERUP_VIBRATION_MS)
 
 
-## Temporizadores dos power-ups, ímã de moedas e foguetes da bazooka.
-func _update_powerups(delta: float) -> void:
-	if magnet_time_left > 0.0:
-		magnet_time_left = maxf(magnet_time_left - delta, 0.0)
-		_apply_magnet(delta)
-	if bazooka_time_left > 0.0:
-		bazooka_time_left = maxf(bazooka_time_left - delta, 0.0)
-		_fire_timer -= delta
-		if _fire_timer <= 0.0:
-			_fire_timer = BAZOOKA_FIRE_INTERVAL
-			_spawn_projectile()
-	_update_projectiles(delta)
-
-
-func _apply_magnet(delta: float) -> void:
-	var target := player.position + Vector2(0.0, -43.0)
-	for child in obstacles_root.get_children():
-		if child is Coin and not child.taken:
-			if child.position.distance_to(target) <= MAGNET_RADIUS:
-				child.position = child.position.move_toward(target, MAGNET_PULL_SPEED * delta)
-
-
-func _spawn_projectile() -> void:
-	var projectile := Projectile.new()
-	projectile.position = player.position + Vector2(34.0, -35.0)
-	add_child(projectile)
-	_projectiles.append(projectile)
+func _on_projectile_fired() -> void:
 	AudioManager.play_sfx(&"shoot", 0.05)
 
 
-func _update_projectiles(delta: float) -> void:
-	for i in range(_projectiles.size() - 1, -1, -1):
-		var projectile := _projectiles[i]
-		if not is_instance_valid(projectile):
-			_projectiles.remove_at(i)
-			continue
-		projectile.position.x += PROJECTILE_SPEED * delta
-		var proj_rect := Rect2(projectile.position - PROJECTILE_SIZE / 2.0, PROJECTILE_SIZE)
-		var exploded := false
-		for child in obstacles_root.get_children():
-			if not child is Obstacle:
-				continue
-			for rect in child.get_hit_rects():
-				if rect.intersects(proj_rect):
-					_explode_obstacle(child)
-					exploded = true
-					break
-			if exploded:
-				break
-		if exploded or projectile.position.x > _view_width() + 200.0:
-			projectile.queue_free()
-			_projectiles.remove_at(i)
-
-
-func _explode_obstacle(obstacle: Obstacle) -> void:
-	obstacle.queue_free()
-	_register_bonus(EXPLOSION_BONUS, "BOOM!", false)
+func _on_obstacle_exploded(_obstacle: Obstacle) -> void:
+	_register_bonus(EXPLOSION_BONUS, EXPLOSION_LABEL, false)
 	AudioManager.play_sfx(&"explosion")
-	shake_camera.shake(7.0, 0.2)
-	_vibrate(40)
+	shake_camera.shake(EXPLOSION_SHAKE_STRENGTH, EXPLOSION_SHAKE_DURATION)
+	_vibrate(EXPLOSION_VIBRATION_MS)
 
 
 func _on_player_hit(obstacle: Obstacle = null) -> void:
 	if state != State.PLAYING or _invuln_frames_left > 0:
 		return
 	if player.has_shield:
-		# O escudo absorve o golpe: consome o escudo, destrói o obstáculo e
-		# abre uma curta invulnerabilidade para os vizinhos da onda.
-		player.has_shield = false
-		_invuln_frames_left = SHIELD_INVULN_FRAMES
-		if obstacle != null:
-			obstacle.queue_free()
-		AudioManager.play_sfx(&"shield")
-		shake_camera.shake(5.0, 0.15)
-		hud.show_bonus("ESCUDO!")
-		_vibrate(50)
+		_absorb_hit_with_shield(obstacle)
 		return
+	_finish_run()
+
+
+## O escudo absorve o golpe: consome o escudo, destrói o obstáculo e abre uma
+## curta invulnerabilidade para os vizinhos da onda.
+func _absorb_hit_with_shield(obstacle: Obstacle) -> void:
+	player.has_shield = false
+	_invuln_frames_left = SHIELD_INVULN_FRAMES
+	if obstacle != null:
+		obstacle.queue_free()
+	AudioManager.play_sfx(&"shield")
+	shake_camera.shake(SHIELD_SHAKE_STRENGTH, SHIELD_SHAKE_DURATION)
+	hud.show_bonus(SHIELD_ABSORBED_LABEL)
+	_vibrate(SHIELD_ABSORB_VIBRATION_MS)
+
+
+## Encerra a corrida: congela mundo, liquida o resultado em um único save
+## (`RunResultFlow`) e exibe o Game Over.
+func _finish_run() -> void:
 	score = spawner.get_score()
 	state = State.GAME_OVER
-	_reset_pointer()
-
+	_swipe.cancel()
 	spawner.stop()
 	background.scroll_speed = 0.0
 	player.freeze()
-	for projectile in _projectiles:
-		if is_instance_valid(projectile):
-			projectile.queue_free()
-	_projectiles.clear()
+	powerups.reset()
 	AudioManager.stop_music()
 	AudioManager.play_sfx(&"hit")
 	_vibrate(HIT_VIBRATION_MS)
 	shake_camera.shake(HIT_SHAKE_STRENGTH, HIT_SHAKE_DURATION)
 	_flash_impact()
 
-	var is_new_record := SaveData.submit_score(score)
-	SaveData.record_run(score, int(spawner.distance), run_coins, cleared_count, near_count)
+	var result := RunResultFlow.finalize(
+		SaveData, score, int(spawner.get_distance()), run_coins, cleared_count, near_count
+	)
+	var high_score := int(result.get("high_score", SaveData.high_score))
+	var is_new_record := bool(result.get("is_new_record", false))
+	var medal_text := String(result.get("medal", ""))
 	hud.set_score(score)
-	hud.set_high_score(SaveData.high_score)
-	game_over.show_result(score, SaveData.high_score, is_new_record, SaveData.medal_for_score(score))
+	hud.set_high_score(high_score)
+	game_over.show_result(score, high_score, is_new_record, medal_text)
 	if is_new_record:
 		get_tree().create_timer(NEW_RECORD_SFX_DELAY).timeout.connect(
 			func() -> void: AudioManager.play_sfx(&"new_record")
@@ -426,9 +393,11 @@ func _on_player_hit(obstacle: Obstacle = null) -> void:
 func _flash_impact() -> void:
 	if _flash_tween != null and _flash_tween.is_valid():
 		_flash_tween.kill()
+	impact_flash.visible = true
 	impact_flash.color = IMPACT_FLASH_COLOR
 	_flash_tween = create_tween()
 	_flash_tween.tween_property(impact_flash, "color:a", 0.0, IMPACT_FLASH_DURATION)
+	_flash_tween.tween_callback(func() -> void: impact_flash.visible = false)
 
 
 ## Pausa a partida (botão do HUD, tecla Esc/P ou perda de foco).
@@ -436,7 +405,7 @@ func pause() -> void:
 	if state != State.PLAYING or _leaving:
 		return
 	state = State.PAUSED
-	_reset_pointer()
+	_swipe.cancel()
 	get_tree().paused = true
 	hud.hide_bonus()
 	pause_menu.open()
@@ -451,7 +420,7 @@ func resume() -> void:
 	state = State.PLAYING
 	get_tree().paused = false
 	pause_menu.close()
-	_reset_pointer()
+	_swipe.cancel()
 
 
 func _on_restart_requested() -> void:
@@ -483,10 +452,6 @@ func _unpause_tree() -> void:
 		get_tree().paused = false
 
 
-func _reset_pointer() -> void:
-	_swipe.cancel()
-
-
 func _notification(what: int) -> void:
 	# Se o app perder o foco com o dedo na tela, o evento de soltar pode nunca
 	# chegar; limpar o estado evita que os controles fiquem travados. Durante
@@ -494,7 +459,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT \
 			or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT \
 			or what == NOTIFICATION_APPLICATION_PAUSED:
-		_reset_pointer()
+		_swipe.cancel()
 		if state == State.PLAYING:
 			pause()
 
@@ -509,7 +474,7 @@ func _update_layout() -> void:
 	_ground_y = GameConfig.ground_y_for(view_size.y)
 
 	if player != null:
-		player.position.x = _player_x(view_size.x)
+		player.position.x = GameConfig.player_x_for(view_size.x)
 		player.set_ground_y(_ground_y)
 
 	if spawner != null:
@@ -527,10 +492,6 @@ func _update_layout() -> void:
 
 func _view_width() -> float:
 	return get_viewport().get_visible_rect().size.x
-
-
-func _player_x(view_width: float) -> float:
-	return GameConfig.player_x_for(view_width)
 
 
 func _exit_tree() -> void:

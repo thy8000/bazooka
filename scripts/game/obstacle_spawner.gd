@@ -9,14 +9,14 @@ signal powerup_spawned(powerup: PowerUp)
 
 const BASE_SPEED := 420.0
 const SPEED_ACCELERATION := 10.0
-## Tempo para a primeira rampa levar BASE_SPEED até MAX_SPEED (78 s).
+## Tempo para a primeira rampa levar BASE_SPEED até FIRST_RAMP_END_SPEED (78 s).
 const SPEED_RAMP_DURATION := 78.0
 ## Velocidade ao fim da primeira rampa; não é um teto: a velocidade continua
 ## subindo pelo resto da partida.
-const MAX_SPEED := 1200.0
+const FIRST_RAMP_END_SPEED := 1200.0
 ## Aceleração entre o fim da primeira rampa e 1 min 30 s.
 const MID_SPEED_ACCELERATION := 3.0
-const POINTS_PER_PIXEL := 1.0 / 20.0
+const POINTS_PER_PIXEL := 1.0 / StatsRules.PIXELS_PER_METER
 const RAMP_DURATION := 85.0
 
 const GAP_MIN_START := 1.55
@@ -96,6 +96,8 @@ const FIRST_POWERUP_DELAY := 10.0
 const POWERUP_INTERVAL_MIN := 16.0
 const POWERUP_INTERVAL_MAX := 26.0
 const POWERUP_HEIGHT_ABOVE_GROUND := 150.0
+const POWERUP_WEIGHT_SHIELD := 0.4
+const POWERUP_WEIGHT_BAZOOKA := 0.35
 
 const BASE_WEIGHTS := {
 	ObstacleTypes.ROCK_A: 3.0,
@@ -113,9 +115,20 @@ const BASE_WEIGHTS := {
 var obstacles_root: Node2D
 var enabled: bool = false
 var elapsed: float = 0.0
-var distance: float = 0.0
-var bonus_score: int = 0
+## Delegam ao contador puro; mantidos como propriedades para compatibilidade.
+var distance: float:
+	get:
+		return _score.distance
+	set(value):
+		_score.distance = value
+var bonus_score: int:
+	get:
+		return _score.bonus_score
+	set(value):
+		_score.bonus_score = value
 var current_speed: float = BASE_SPEED
+
+var _score := ScoreCounter.new()
 
 var _ground_y: float = GameConfig.ground_y_for(GameConfig.VIEW_HEIGHT)
 var _spawn_x: float = GameConfig.VIEW_WIDTH + SPAWN_MARGIN
@@ -142,8 +155,7 @@ func start(root: Node2D, ground_y: float, viewport_width: float) -> void:
 func reset() -> void:
 	enabled = false
 	elapsed = 0.0
-	distance = 0.0
-	bonus_score = 0
+	_score.reset()
 	current_speed = BASE_SPEED
 	_spawn_count = 0
 	_spawn_timer = 0.0
@@ -165,36 +177,43 @@ func stop() -> void:
 	if obstacles_root == null:
 		return
 	for child in obstacles_root.get_children():
-		if child is Obstacle:
-			child.move_speed = 0.0
-			child.set_physics_process(false)
-			# Congela a animação (ex.: tanque dirigindo, pendurado balançando).
-			child.animated_sprite.pause()
-		elif child is Coin or child is PowerUp:
-			child.move_speed = 0.0
-			child.set_physics_process(false)
-			child.set_process(false)
+		if child is Obstacle or child is Coin or child is PowerUp:
+			child.freeze()
 
 
 ## Pontuação atual: distância percorrida mais bônus (ex.: quase colisões).
 func get_score() -> int:
-	return int(distance * POINTS_PER_PIXEL) + bonus_score
+	return _score.get_score()
 
 
 ## Soma pontos de bônus (ex.: quase colisões). Valores não positivos são ignorados.
 func add_bonus_points(points: int) -> void:
-	if points > 0:
-		bonus_score += points
+	_score.add_bonus(points)
 
 
-## Bônus acumulados na corrida (leitura pública; escrita só via `add_bonus_points`).
+## Bônus acumulados na corrida (leitura pública).
 func get_bonus_score() -> int:
-	return bonus_score
+	return _score.bonus_score
+
+
+## Distância percorrida em pixels (leitura pública).
+func get_distance() -> float:
+	return _score.distance
 
 
 ## Tempo de corrida em segundos (leitura pública).
 func get_elapsed() -> float:
 	return elapsed
+
+
+## Verdadeiro a partir de 1 min 30 s (início da prorrogação).
+func is_overtime() -> bool:
+	return elapsed >= OVERTIME_START
+
+
+## Quantidade de ondas geradas até agora (leitura pública para testes/UI).
+func get_spawn_count() -> int:
+	return _spawn_count
 
 
 ## Fixa a semente do gerador (testes determinísticos, sem acessar o RNG interno).
@@ -208,7 +227,7 @@ func _physics_process(delta: float) -> void:
 
 	elapsed += delta
 	current_speed = _speed_at(elapsed)
-	distance += current_speed * delta
+	_score.add_distance(current_speed * delta)
 
 	if obstacles_root != null:
 		for child in obstacles_root.get_children():
@@ -236,8 +255,8 @@ func _speed_at(time: float) -> float:
 	if time <= SPEED_RAMP_DURATION:
 		return BASE_SPEED + time * SPEED_ACCELERATION
 	if time <= OVERTIME_START:
-		return MAX_SPEED + (time - SPEED_RAMP_DURATION) * MID_SPEED_ACCELERATION
-	var speed_at_overtime := MAX_SPEED + (OVERTIME_START - SPEED_RAMP_DURATION) * MID_SPEED_ACCELERATION
+		return FIRST_RAMP_END_SPEED + (time - SPEED_RAMP_DURATION) * MID_SPEED_ACCELERATION
+	var speed_at_overtime := FIRST_RAMP_END_SPEED + (OVERTIME_START - SPEED_RAMP_DURATION) * MID_SPEED_ACCELERATION
 	if time <= LATE_SPEED_START:
 		return speed_at_overtime + (time - OVERTIME_START) * OVERTIME_SPEED_ACCELERATION
 	var speed_at_late := speed_at_overtime + (LATE_SPEED_START - OVERTIME_START) * OVERTIME_SPEED_ACCELERATION
@@ -384,9 +403,9 @@ func _spawn_powerup() -> PowerUp:
 		return null
 	var roll := _rng.randf()
 	var kind: PowerUp.Kind
-	if roll < 0.4:
+	if roll < POWERUP_WEIGHT_SHIELD:
 		kind = PowerUp.Kind.SHIELD
-	elif roll < 0.75:
+	elif roll < POWERUP_WEIGHT_SHIELD + POWERUP_WEIGHT_BAZOOKA:
 		kind = PowerUp.Kind.BAZOOKA
 	else:
 		kind = PowerUp.Kind.MAGNET
@@ -408,26 +427,34 @@ func _pick_type() -> String:
 		return ObstacleTypes.ROCK_B
 
 	var score := get_score()
-	var pool: Array[String] = [ObstacleTypes.ROCK_A, ObstacleTypes.ROCK_B]
-	if score >= UNLOCK_SHOOTER:
-		pool.append(ObstacleTypes.SHOOTER)
-	if score >= UNLOCK_HANGING:
-		pool.append(ObstacleTypes.HANGING)
-	if score >= UNLOCK_TANK:
-		pool.append(ObstacleTypes.TANK_DRIVE)
-	if score >= UNLOCK_TANK_WAVE:
-		pool.append(ObstacleTypes.TANK_WAVE)
-
 	var total_weight := 0.0
-	for type_id in pool:
-		total_weight += BASE_WEIGHTS[type_id]
+	for type_id in BASE_WEIGHTS:
+		if _is_type_unlocked(type_id, score):
+			total_weight += BASE_WEIGHTS[type_id]
 
 	var roll := _rng.randf() * total_weight
-	for type_id in pool:
+	for type_id in BASE_WEIGHTS:
+		if not _is_type_unlocked(type_id, score):
+			continue
 		roll -= BASE_WEIGHTS[type_id]
 		if roll <= 0.0:
 			return type_id
 	return ObstacleTypes.ROCK_A
+
+
+func _is_type_unlocked(type_id: String, score: int) -> bool:
+	match type_id:
+		ObstacleTypes.ROCK_A, ObstacleTypes.ROCK_B:
+			return true
+		ObstacleTypes.SHOOTER:
+			return score >= UNLOCK_SHOOTER
+		ObstacleTypes.HANGING:
+			return score >= UNLOCK_HANGING
+		ObstacleTypes.TANK_DRIVE:
+			return score >= UNLOCK_TANK
+		ObstacleTypes.TANK_WAVE:
+			return score >= UNLOCK_TANK_WAVE
+	return false
 
 
 func _next_interval() -> float:

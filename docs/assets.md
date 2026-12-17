@@ -123,4 +123,5 @@ Os arquivos são **provisórios** e **equalizados na geração**: `tools/generat
 - O ícone original é `100 × 100 px`; para Google Play/App Store será preciso produzir um ícone em alta resolução (ex.: `512 × 512`) e o ícone adaptativo Android.
 - Não havia fontes no pacote; a interface usa a fonte padrão do Godot. `assets/fonts/` segue reservado para quando uma fonte personalizada for definida.
 - Os áudios atuais são procedurais/provisórios (ver seção acima); a Sprint 2 precisará de sprites novos do designer (moeda, ícones de power-up, medalha e ícone adaptativo) — ver `docs/plano-sprints.md`.
+- **Texturas (memória de GPU):** os 6 fundos grandes (`assets/sprites/background/*.png.import`) são importados como **VRAM comprimido** (`compress/mode=2`, usando ETC2/ASTC habilitado no projeto) para reduzir a memória de vídeo; sprites pequenos (jogador, obstáculos, UI) permanecem em lossless. A qualidade visual dos fundos comprimidos precisa ser conferida em aparelho real.
 - Os arquivos `.import` e `.uid` gerados pelo Godot fazem parte do projeto e devem ser versionados junto com os assets.

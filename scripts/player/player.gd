@@ -10,6 +10,8 @@ signal slide_started
 signal landed
 signal dash_started
 
+## Centro vertical do corpo em relação aos pés (usado por efeitos e ímã).
+const BODY_CENTER_Y := -43.0
 const GRAVITY := 2600.0
 const JUMP_VELOCITY := -1080.0
 const FAST_FALL_ADD := 900.0
@@ -124,8 +126,14 @@ func get_hit_rect() -> Rect2:
 func _global_rect_for(shape_node: CollisionShape2D) -> Rect2:
 	var rect_shape := shape_node.shape as RectangleShape2D
 	if rect_shape == null:
-		return Rect2(position, Vector2.ZERO)
+		push_warning("Player espera RectangleShape2D na hitbox ativa.")
+		return Rect2(global_position, Vector2.ZERO)
 	return Rect2(shape_node.global_position - rect_shape.size / 2.0, rect_shape.size)
+
+
+## Centro do corpo em coordenadas globais (alvo do ímã, por exemplo).
+func get_center_position() -> Vector2:
+	return global_position + Vector2(0.0, BODY_CENTER_Y)
 
 
 func _physics_process(delta: float) -> void:

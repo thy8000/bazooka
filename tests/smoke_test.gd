@@ -54,7 +54,58 @@ func _remove_file(path: String) -> void:
 		DirAccess.remove_absolute(abs_path)
 
 
+func _remove_save_files(path: String) -> void:
+	_remove_file(path)
+	_remove_file(path + ".tmp")
+	_remove_file(path + ".bak")
+
+
+func _snapshot_save_state() -> Dictionary:
+	return {
+		"wallet": SaveData.wallet_coins,
+		"runs": SaveData.total_runs,
+		"distance": SaveData.total_distance_px,
+		"coins_earned": SaveData.total_coins_earned,
+		"top": SaveData.top_scores.duplicate(),
+		"owned": SaveData.owned_skins.duplicate(),
+		"equipped": SaveData.equipped_skin,
+		"music": SaveData.music_enabled,
+		"sfx": SaveData.sfx_enabled,
+		"vibration": SaveData.vibration_enabled,
+		"day": SaveData.missions_day,
+		"progress": SaveData.mission_progress.duplicate(true),
+		"claimed": SaveData.mission_claimed.duplicate(true),
+		"medals": SaveData.unlocked_medals.duplicate(),
+		"high": SaveData.high_score,
+		"hints": SaveData.seen_hints.duplicate(true),
+	}
+
+
+func _restore_save_state(snap: Dictionary) -> void:
+	SaveData.wallet_coins = int(snap.wallet)
+	SaveData.total_runs = int(snap.runs)
+	SaveData.total_distance_px = int(snap.distance)
+	SaveData.total_coins_earned = int(snap.coins_earned)
+	SaveData.top_scores = snap.top
+	SaveData.owned_skins = snap.owned
+	SaveData.equipped_skin = String(snap.equipped)
+	SaveData.music_enabled = bool(snap.music)
+	SaveData.sfx_enabled = bool(snap.sfx)
+	SaveData.vibration_enabled = bool(snap.vibration)
+	SaveData.missions_day = String(snap.day)
+	SaveData.mission_progress = snap.progress
+	SaveData.mission_claimed = snap.claimed
+	SaveData.unlocked_medals = snap.medals
+	SaveData.high_score = int(snap.high)
+	SaveData.seen_hints = snap.hints
+	AudioManager.set_sfx_enabled(bool(snap.sfx))
+	AudioManager.set_music_enabled(bool(snap.music))
+
+
 func _write_save_value(path: String, value: Variant) -> void:
+	# Remove backups/temporários para o caso de teste refletir só o arquivo escrito.
+	_remove_file(path + ".tmp")
+	_remove_file(path + ".bak")
 	var config := ConfigFile.new()
 	config.set_value("progress", "high_score", value)
 	config.save(path)
@@ -65,7 +116,7 @@ func _test_save_data() -> void:
 	var original_path := SaveData.save_path
 	var original_score := SaveData.high_score
 	var original_hints: Dictionary = SaveData.seen_hints.duplicate()
-	_remove_file(SAVE_TEST_PATH)
+	_remove_save_files(SAVE_TEST_PATH)
 	SaveData.save_path = SAVE_TEST_PATH
 	SaveData.load_data()
 
@@ -120,6 +171,8 @@ func _test_save_data() -> void:
 	SaveData.high_score = 999
 	SaveData.load_data()
 	_check(SaveData.high_score == 0, "save com valor gigante é ignorado")
+	_remove_file(SAVE_TEST_PATH + ".tmp")
+	_remove_file(SAVE_TEST_PATH + ".bak")
 	var bad_file := FileAccess.open(SAVE_TEST_PATH, FileAccess.WRITE)
 	if bad_file != null:
 		bad_file.store_string("isto não é um config válido {{{")
@@ -127,6 +180,24 @@ func _test_save_data() -> void:
 	SaveData.high_score = 999
 	SaveData.load_data()
 	_check(SaveData.high_score == 0, "arquivo de save corrompido cai no padrão sem travar")
+
+	# Recuperação: principal corrompido + .tmp íntegro.
+	var tmp_config := ConfigFile.new()
+	tmp_config.set_value(SaveData.SECTION_PROGRESS, SaveData.KEY_HIGH_SCORE, 777)
+	tmp_config.save(SAVE_TEST_PATH + ".tmp")
+	SaveData.load_data()
+	_check(SaveData.high_score == 777, "save recupera .tmp quando o principal está corrompido")
+	_remove_file(SAVE_TEST_PATH + ".tmp")
+	# Recuperação: principal corrompido + .bak íntegro.
+	var bak_config := ConfigFile.new()
+	bak_config.set_value(SaveData.SECTION_PROGRESS, SaveData.KEY_HIGH_SCORE, 555)
+	bak_config.save(SAVE_TEST_PATH + ".bak")
+	SaveData.load_data()
+	_check(SaveData.high_score == 555, "save recupera .bak quando o principal está corrompido")
+	_remove_file(SAVE_TEST_PATH + ".bak")
+	_remove_file(SAVE_TEST_PATH + ".tmp")
+	_write_save_value(SAVE_TEST_PATH, 450)
+	SaveData.load_data()
 	_check(SaveData.submit_score(SaveData.MAX_HIGH_SCORE + 1000), "pontuação acima do limite é limitada")
 	_check(SaveData.high_score == SaveData.MAX_HIGH_SCORE, "recorde respeita o limite de sanidade")
 
@@ -157,8 +228,7 @@ func _test_save_data() -> void:
 	SaveData.save_path = original_path
 	SaveData.high_score = original_score
 	SaveData.seen_hints = original_hints
-	_remove_file(SAVE_TEST_PATH)
-	_remove_file(SAVE_TEST_PATH + ".tmp")
+	_remove_save_files(SAVE_TEST_PATH)
 
 
 func _test_swipe_detector() -> void:
@@ -214,34 +284,34 @@ func _test_pass_bonus() -> void:
 	)
 	var near_result := PassBonus.evaluate(PassBonus.JUMP_NEAR_GAP, false)
 	_check(
-		int(near_result.get("points")) == PassBonus.JUMP_BONUS_NEAR and bool(near_result.get("play_sound")),
+		int(near_result.points) == PassBonus.JUMP_BONUS_NEAR and bool(near_result.play_sound),
 		"folga no limite do pulo rende bônus máximo com som"
 	)
 	_check(
-		int(PassBonus.evaluate(PassBonus.JUMP_NEAR_GAP + 1.0, false).get("points")) == PassBonus.JUMP_BONUS_MEDIUM,
+		int(PassBonus.evaluate(PassBonus.JUMP_NEAR_GAP + 1.0, false).points) == PassBonus.JUMP_BONUS_MEDIUM,
 		"logo acima do limite cai para a faixa apertada"
 	)
 	_check(
-		int(PassBonus.evaluate(PassBonus.JUMP_MEDIUM_GAP, false).get("points")) == PassBonus.JUMP_BONUS_MEDIUM,
+		int(PassBonus.evaluate(PassBonus.JUMP_MEDIUM_GAP, false).points) == PassBonus.JUMP_BONUS_MEDIUM,
 		"limite superior da faixa apertada"
 	)
 	var long_result := PassBonus.evaluate(PassBonus.JUMP_MEDIUM_GAP + 1.0, false)
 	_check(
-		int(long_result.get("points")) == PassBonus.JUMP_BONUS_LONG and not bool(long_result.get("play_sound")),
+		int(long_result.points) == PassBonus.JUMP_BONUS_LONG and not bool(long_result.play_sound),
 		"folga grande rende bônus seguro sem som"
 	)
 	_check(
-		int(PassBonus.evaluate(PassBonus.SLIDE_NEAR_MISS_GAP, true).get("points")) == PassBonus.SLIDE_NEAR_MISS_BONUS,
+		int(PassBonus.evaluate(PassBonus.SLIDE_NEAR_MISS_GAP, true).points) == PassBonus.SLIDE_NEAR_MISS_BONUS,
 		"escorregão raspando rende quase colisão"
 	)
 	_check(
-		int(PassBonus.evaluate(PassBonus.SLIDE_NEAR_MISS_GAP + 1.0, true).get("points")) == 0,
+		int(PassBonus.evaluate(PassBonus.SLIDE_NEAR_MISS_GAP + 1.0, true).points) == 0,
 		"escorregão com folga maior não rende quase colisão"
 	)
 	_check(GameConfig.format_score(35) == "000035", "format_score preenche com zeros")
 	_check(GameConfig.format_score(-1) == "000000", "format_score ignora valores negativos")
-	_check(int(PassBonus.evaluate(0.0, false).get("points")) == 0, "folga zero (colisão) não rende bônus")
-	_check(int(PassBonus.evaluate(INF, false).get("points")) == 0, "folga infinita não avaliada rende zero")
+	_check(int(PassBonus.evaluate(0.0, false).points) == 0, "folga zero (colisão) não rende bônus")
+	_check(int(PassBonus.evaluate(INF, false).points) == 0, "folga infinita não avaliada rende zero")
 
 
 func _test_economy() -> void:
@@ -265,7 +335,7 @@ func _test_economy() -> void:
 		"high": SaveData.high_score,
 		"hints": SaveData.seen_hints.duplicate(),
 	}
-	_remove_file(SAVE_TEST_PATH)
+	_remove_save_files(SAVE_TEST_PATH)
 	SaveData.save_path = SAVE_TEST_PATH
 	SaveData.load_data()
 	_check(
@@ -296,13 +366,41 @@ func _test_economy() -> void:
 
 	SaveData.record_run(100, 20000, 0, 0, 0)
 	_check(SaveData.is_mission_complete("distance_2000"), "missão de distância completa ao atingir o alvo")
-	_check(SaveData.claim_mission("distance_2000"), "recompensa da missão pode ser resgatada")
-	_check(SaveData.wallet_coins == 12 + 150, "resgate credita as moedas da missão")
-	_check(not SaveData.claim_mission("distance_2000"), "missão não pode ser resgatada duas vezes")
-	_check(SaveData.get_daily_mission_ids().size() == 3, "três missões diárias sorteadas")
+	var daily_ids := SaveData.get_daily_mission_ids()
+	_check(daily_ids.size() == 3, "três missões diárias sorteadas")
+	var total_reward := 0
+	for id in daily_ids:
+		var mission_def := MissionRules.mission_def(id)
+		SaveData.mission_progress[String(mission_def.metric)] = int(mission_def.target)
+		total_reward += int(mission_def.reward)
+	var wallet_before_claims := SaveData.wallet_coins
+	for id in daily_ids:
+		_check(SaveData.claim_mission(id), "recompensa da missão diária pode ser resgatada (%s)" % id)
+	_check(SaveData.wallet_coins == wallet_before_claims + total_reward, "resgates creditam as moedas das missões")
+	_check(not SaveData.claim_mission(daily_ids[0]), "missão não pode ser resgatada duas vezes")
+	var non_daily_id := ""
+	for def in SaveData.MISSION_DEFS:
+		if not daily_ids.has(String(def.id)):
+			non_daily_id = String(def.id)
+			break
+	if non_daily_id != "":
+		var non_daily_def := MissionRules.mission_def(non_daily_id)
+		SaveData.mission_progress[String(non_daily_def.metric)] = int(non_daily_def.target)
+		_check(not SaveData.claim_mission(non_daily_id), "missão fora das 3 do dia não pode ser resgatada")
 
+	# Liquidação única (recorde + estatísticas + moedas/missões/medalhas).
+	var runs_before_finish := SaveData.total_runs
+	var finish := SaveData.finish_run(2000, 40000, 5, 2, 1)
+	_check(
+		bool(finish.is_new_record) and int(finish.high_score) == 2000 and String(finish.medal) == "Prata",
+		"finish_run liquida recorde e medalha em uma chamada"
+	)
+	_check(SaveData.total_runs == runs_before_finish + 1, "finish_run atualiza estatísticas")
+
+	SaveData.wallet_coins = 300
+	SaveData.save_data()
 	_check(SaveData.buy_skin(SkinCatalog.SKIN_GREEN), "compra de skin com saldo é aceita")
-	_check(SaveData.wallet_coins == 12, "preço da skin é descontado da carteira")
+	_check(SaveData.wallet_coins == 150, "preço da skin é descontado da carteira")
 	_check(
 		SaveData.has_skin(SkinCatalog.SKIN_GREEN) and SaveData.get_equipped_skin() == SkinCatalog.SKIN_GREEN,
 		"comprar uma skin já a equipa"
@@ -312,20 +410,20 @@ func _test_economy() -> void:
 	_check(not SaveData.equip_skin(SkinCatalog.SKIN_GOLD), "skin não possuída não pode ser equipada")
 
 	SaveData.load_data()
-	_check(SaveData.wallet_coins == 12 and SaveData.get_equipped_skin() == SkinCatalog.SKIN_CLASSIC, "carteira e skin equipada persistem")
-	_check(SaveData.top_scores.size() == 2 and SaveData.top_scores[0] == 800, "top 5 persiste ordenado")
-	_check(SaveData.is_mission_claimed("distance_2000"), "resgate da missão persiste")
+	_check(SaveData.wallet_coins == 150 and SaveData.get_equipped_skin() == SkinCatalog.SKIN_CLASSIC, "carteira e skin equipada persistem")
+	_check(SaveData.top_scores.size() == 3 and SaveData.top_scores[0] == 2000, "top 5 persiste ordenado")
+	_check(SaveData.is_mission_claimed(daily_ids[0]), "resgate da missão persiste")
 	_check(SaveData.missions_day == Time.get_date_string_from_system(), "dia das missões é o dia atual")
 
-	# Virada do dia zera progresso e resgates.
-	SaveData.missions_day = "2000-01-01"
+	# Virada do dia zera progresso e resgates (data injetada para ser determinístico).
 	SaveData.mission_progress["coins"] = 99
-	SaveData.ensure_missions_day()
-	_check(SaveData.missions_day == Time.get_date_string_from_system(), "virada do dia avança a data das missões")
+	SaveData.ensure_missions_day("2000-01-01")
+	_check(SaveData.missions_day == "2000-01-01", "virada do dia aceita data injetada")
 	_check(
-		SaveData.mission_progress_value("coins_50") == 0 and not SaveData.is_mission_claimed("distance_2000"),
+		SaveData.mission_progress_value("coins_50") == 0 and not SaveData.is_mission_claimed(daily_ids[0]),
 		"virada do dia zera progresso e resgates"
 	)
+	SaveData.ensure_missions_day()
 
 	# Valor inválido em configuração volta ao padrão ligado.
 	var cfg := ConfigFile.new()
@@ -362,8 +460,7 @@ func _test_economy() -> void:
 	SaveData.unlocked_medals = snap.medals
 	SaveData.high_score = int(snap.high)
 	SaveData.seen_hints = snap.hints
-	_remove_file(SAVE_TEST_PATH)
-	_remove_file(SAVE_TEST_PATH + ".tmp")
+	_remove_save_files(SAVE_TEST_PATH)
 
 
 func _test_audio_manager() -> void:
@@ -590,7 +687,7 @@ func _test_obstacles() -> void:
 		var has_visual: bool = obstacle.sprite.visible != obstacle.animated_sprite.visible
 		_check(has_visual, "%s tem exatamente um visual ativo" % type_id)
 		var hit_rects := obstacle.get_hit_rects()
-		var expected_rects := 2 if type_id == "hanging" else 1
+		var expected_rects := 2 if type_id == ObstacleTypes.HANGING else 1
 		_check(hit_rects.size() == expected_rects, "%s expõe %d hitbox(es) para quase colisão" % [type_id, expected_rects])
 		_check(
 			hit_rects[0].size.is_equal_approx(shape.size),
@@ -601,14 +698,14 @@ func _test_obstacles() -> void:
 			"center": obstacle.collision.position,
 		}
 		var rope: CollisionShape2D = obstacle.rope_collision
-		if type_id == "hanging":
+		if type_id == ObstacleTypes.HANGING:
 			var rope_shape := rope.shape as RectangleShape2D
 			_check(not rope.disabled and rope_shape != null, "corda do soldado pendurado tem colisão ativa")
 			boxes[type_id]["rope_size"] = rope_shape.size if rope_shape != null else Vector2.ZERO
 			boxes[type_id]["rope_center"] = rope.position
 		else:
 			_check(rope.disabled, "%s não tem colisão de corda ativa" % type_id)
-		if type_id == "hanging" or type_id.begins_with("tank_"):
+		if type_id == ObstacleTypes.HANGING or (type_id == ObstacleTypes.TANK_DRIVE or type_id == ObstacleTypes.TANK_WAVE):
 			_check(obstacle.animated_sprite.visible and obstacle.animated_sprite.is_playing(), "%s usa animação" % type_id)
 		obstacle.free()
 
@@ -616,7 +713,7 @@ func _test_obstacles() -> void:
 	# pé colide; o pulo tem altura para passar por cima dos tanques.
 	var standing_top: float = -86.0
 	var sliding_top: float = -38.0
-	var hanging: Dictionary = boxes["hanging"]
+	var hanging: Dictionary = boxes[ObstacleTypes.HANGING]
 	var hanging_bottom: float = hanging.center.y + hanging.size.y / 2.0
 	var hanging_top: float = hanging.center.y - hanging.size.y / 2.0
 	_check(hanging_bottom < sliding_top, "soldado pendurado não atinge o jogador escorregando")
@@ -635,7 +732,7 @@ func _test_obstacles() -> void:
 	_check(rope_bottom > -_measured_jump_apex, "corda impede pular por cima do soldado pendurado")
 	_check(hanging_rope_size.x >= 30.0, "hitbox da corda cobre a oscilação da animação")
 
-	for tank_type in ["tank_drive", "tank_wave"]:
+	for tank_type in [ObstacleTypes.TANK_DRIVE, ObstacleTypes.TANK_WAVE]:
 		var tank: Dictionary = boxes[tank_type]
 		var tank_top: float = tank.center.y - tank.size.y / 2.0
 		_check(_measured_jump_apex > absf(tank_top) + 20.0, "pulo passa por cima de %s (topo %.0f px)" % [tank_type, absf(tank_top)])
@@ -652,7 +749,7 @@ func _test_obstacles() -> void:
 	world.add_child(rope_obstacle)
 	var rope_hits := [0]
 	rope_obstacle.player_hit.connect(func() -> void: rope_hits[0] += 1)
-	rope_obstacle.setup("hanging", 602.0, 205.0, 0.0)
+	rope_obstacle.setup(ObstacleTypes.HANGING, 602.0, 205.0, 0.0)
 	for i in 4:
 		await get_tree().physics_frame
 	_check(rope_hits[0] == 1, "colisão apenas com a corda derruba o jogador")
@@ -781,13 +878,13 @@ func _test_spawner() -> void:
 	_check(spawner.get_bonus_score() == 25, "bônus não positivo é ignorado")
 	spawner.bonus_score = 0
 	_check(spawner.current_speed > spawner.BASE_SPEED, "velocidade aumenta com o tempo")
-	_check(spawner.current_speed <= spawner.MAX_SPEED + 0.01, "velocidade respeita a primeira rampa")
+	_check(spawner.current_speed <= spawner.FIRST_RAMP_END_SPEED + 0.01, "velocidade respeita a primeira rampa")
 
 	var obstacles := root.get_children()
 	_check(obstacles.size() >= 3, "obstáculos foram gerados (%d)" % obstacles.size())
 	if obstacles.size() >= 2:
-		_check(obstacles[0] is Obstacle and obstacles[0].type_id == "rock_a", "primeiro obstáculo é rock_a")
-		_check(obstacles[1] is Obstacle and obstacles[1].type_id == "rock_b", "segundo obstáculo é rock_b")
+		_check(obstacles[0] is Obstacle and obstacles[0].type_id == ObstacleTypes.ROCK_A, "primeiro obstáculo é rock_a")
+		_check(obstacles[1] is Obstacle and obstacles[1].type_id == ObstacleTypes.ROCK_B, "segundo obstáculo é rock_b")
 	for obstacle in obstacles:
 		if obstacle is Obstacle:
 			_check(absf(obstacle.position.y - 602.0) < 0.01, "obstáculo gerado na linha do chão")
@@ -795,13 +892,14 @@ func _test_spawner() -> void:
 			break
 
 	# Tipos bloqueados por pontuação não devem aparecer.
-	spawner._spawn_count = 10
+	while spawner.get_spawn_count() < 10:
+		spawner._spawn_obstacle()
 	spawner.distance = 0.0
 	var early_types := {}
 	for i in 60:
 		early_types[spawner._pick_type()] = true
-	_check(early_types.has("rock_a") and early_types.has("rock_b"), "tipos iniciais disponíveis")
-	_check(not early_types.has("shooter") and not early_types.has("hanging") and not early_types.has("tank_drive"), "tipos avançados bloqueados no início")
+	_check(early_types.has(ObstacleTypes.ROCK_A) and early_types.has(ObstacleTypes.ROCK_B), "tipos iniciais disponíveis")
+	_check(not early_types.has(ObstacleTypes.SHOOTER) and not early_types.has(ObstacleTypes.HANGING) and not early_types.has(ObstacleTypes.TANK_DRIVE), "tipos avançados bloqueados no início")
 
 	# Com pontuação alta, todos os tipos podem aparecer.
 	var unlock_score := maxi(
@@ -812,21 +910,21 @@ func _test_spawner() -> void:
 	var all_types := {}
 	for i in 300:
 		all_types[spawner._pick_type()] = true
-	for type_id in ["rock_a", "rock_b", "shooter", "hanging", "tank_drive", "tank_wave"]:
+	for type_id in ObstacleTypes.ALL_TYPES:
 		_check(all_types.has(type_id), "tipo %s liberado com pontuação alta" % type_id)
 
 	# Fim da primeira rampa: a velocidade chega a 1200 px/s e continua subindo
 	# devagar até 1 min 30 s; os intervalos ficam no patamar da primeira fase.
 	spawner.elapsed = spawner.SPEED_RAMP_DURATION
 	spawner._physics_process(0.0)
-	_check(is_equal_approx(spawner.current_speed, spawner.MAX_SPEED), "primeira rampa termina em %.0f px/s" % spawner.MAX_SPEED)
+	_check(is_equal_approx(spawner.current_speed, spawner.FIRST_RAMP_END_SPEED), "primeira rampa termina em %.0f px/s" % spawner.FIRST_RAMP_END_SPEED)
 	spawner.elapsed = spawner.SPEED_RAMP_DURATION + 6.0
 	spawner._physics_process(0.1)
 	_check(
-		spawner.current_speed > spawner.MAX_SPEED
+		spawner.current_speed > spawner.FIRST_RAMP_END_SPEED
 		and is_equal_approx(
 			spawner.current_speed,
-			spawner.MAX_SPEED + (spawner.elapsed - spawner.SPEED_RAMP_DURATION) * spawner.MID_SPEED_ACCELERATION
+			spawner.FIRST_RAMP_END_SPEED + (spawner.elapsed - spawner.SPEED_RAMP_DURATION) * spawner.MID_SPEED_ACCELERATION
 		),
 		"velocidade continua subindo após a primeira rampa (%.0f px/s aos %.0f s)" % [spawner.current_speed, spawner.elapsed]
 	)
@@ -848,7 +946,7 @@ func _test_spawner() -> void:
 
 	# Prorrogação (depois de 1 min 30 s): velocidade volta a subir mais rápido,
 	# intervalos ficam mais curtos e podem surgir extras e sequências na onda.
-	var speed_at_overtime: float = spawner.MAX_SPEED + (spawner.OVERTIME_START - spawner.SPEED_RAMP_DURATION) * spawner.MID_SPEED_ACCELERATION
+	var speed_at_overtime: float = spawner.FIRST_RAMP_END_SPEED + (spawner.OVERTIME_START - spawner.SPEED_RAMP_DURATION) * spawner.MID_SPEED_ACCELERATION
 	spawner.elapsed = spawner.OVERTIME_START - 0.1
 	_check(
 		is_zero_approx(spawner.get_companion_chance()) and is_zero_approx(spawner.get_sequence_chance()),
@@ -1024,10 +1122,10 @@ func _test_spawner() -> void:
 				has_sequence = true
 				sequences += 1
 				var expected_type_ok: bool
-				if main.type_id == "hanging":
+				if main.type_id == ObstacleTypes.HANGING:
 					expected_type_ok = ObstacleTypes.SEQUENCE_GROUND_TYPES.has(extra.type_id)
 				else:
-					expected_type_ok = extra.type_id == "hanging"
+					expected_type_ok = extra.type_id == ObstacleTypes.HANGING
 				if not expected_type_ok:
 					composition_ok = false
 			else:
@@ -1331,7 +1429,7 @@ func _test_game_integration() -> void:
 	var original_path := SaveData.save_path
 	var original_score := SaveData.high_score
 	var original_hints: Dictionary = SaveData.seen_hints.duplicate()
-	_remove_file(GAME_SAVE_TEST_PATH)
+	_remove_save_files(GAME_SAVE_TEST_PATH)
 	SaveData.save_path = GAME_SAVE_TEST_PATH
 	SaveData.high_score = 0
 	SaveData.seen_hints.clear()
@@ -1536,6 +1634,15 @@ func _test_game_integration() -> void:
 	if is_instance_valid(coin):
 		coin.queue_free()
 
+	# Power-up coletável de verdade (sinal via Area2D body_entered).
+	var physical_powerup: PowerUp = preload("res://scenes/prefabs/power_up.tscn").instantiate()
+	game.obstacles_root.add_child(physical_powerup)
+	physical_powerup.setup(PowerUp.Kind.SHIELD, game.player.position.x, game.player.position.y - 43.0, 0.0)
+	game.spawner.powerup_spawned.emit(physical_powerup)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check(game.player.has_shield, "power-up físico coletado ativa o escudo")
+
 	# Coletáveis acompanham a linha do chão ao redimensionar a tela.
 	var layout_coin: Coin = preload("res://scenes/prefabs/coin.tscn").instantiate()
 	game.obstacles_root.add_child(layout_coin)
@@ -1571,13 +1678,13 @@ func _test_game_integration() -> void:
 
 	# Bazooka: foguete destrói o obstáculo à frente e paga bônus de explosão.
 	game._on_powerup_collected(PowerUp.Kind.BAZOOKA)
-	_check(game.bazooka_time_left > 0.0, "bazooka ativa ao ser coletada")
+	_check(game.powerups.bazooka_time_left > 0.0, "bazooka ativa ao ser coletada")
 	var boom_rock: Obstacle = obstacle_scene.instantiate()
 	game.obstacles_root.add_child(boom_rock)
 	boom_rock.setup(ObstacleTypes.ROCK_B, game._ground_y, game.player.position.x + 300.0, 0.0)
 	var boom_bonus_before: int = game.spawner.get_bonus_score()
-	game._update_powerups(0.1)
-	game._update_powerups(0.1)
+	game.powerups.update(0.1)
+	game.powerups.update(0.1)
 	_check(
 		not is_instance_valid(boom_rock) or boom_rock.is_queued_for_deletion(),
 		"foguete da bazooka destrói obstáculo à frente"
@@ -1586,26 +1693,23 @@ func _test_game_integration() -> void:
 		game.spawner.get_bonus_score() == boom_bonus_before + game.EXPLOSION_BONUS,
 		"explosão concede bônus"
 	)
-	game.bazooka_time_left = 0.0
-	for projectile in game._projectiles:
-		projectile.queue_free()
-	game._projectiles.clear()
+	game.powerups.reset()
 	await get_tree().process_frame
 
 	# Ímã puxa moedas próximas na direção do jogador.
 	game._on_powerup_collected(PowerUp.Kind.MAGNET)
-	_check(game.magnet_time_left > 0.0, "ímã ativa ao ser coletado")
+	_check(game.powerups.magnet_time_left > 0.0, "ímã ativa ao ser coletado")
 	var magnet_coin: Coin = preload("res://scenes/prefabs/coin.tscn").instantiate()
 	game.obstacles_root.add_child(magnet_coin)
 	magnet_coin.setup(game.player.position.x + 180.0, game.player.position.y - 43.0, 0.0)
 	var magnet_target: Vector2 = game.player.position + Vector2(0.0, -43.0)
 	var magnet_distance_before := magnet_coin.position.distance_to(magnet_target)
-	game._apply_magnet(0.1)
+	game.powerups.apply_magnet(0.1)
 	_check(
 		magnet_coin.position.distance_to(magnet_target) < magnet_distance_before,
 		"ímã aproxima a moeda do jogador"
 	)
-	game.magnet_time_left = 0.0
+	game.powerups.magnet_time_left = 0.0
 	magnet_coin.queue_free()
 	await get_tree().process_frame
 
@@ -1615,7 +1719,7 @@ func _test_game_integration() -> void:
 	game.spawner.distance = 500.0
 	var rock: Obstacle = obstacle_scene.instantiate()
 	game.obstacles_root.add_child(rock)
-	rock.setup("rock_a", game._ground_y, game.player.position.x, 0.0)
+	rock.setup(ObstacleTypes.ROCK_A, game._ground_y, game.player.position.x, 0.0)
 	rock.player_hit.connect(game._on_player_hit)
 
 	await get_tree().physics_frame
@@ -1678,7 +1782,7 @@ func _test_game_integration() -> void:
 	SaveData.save_path = original_path
 	SaveData.high_score = original_score
 	SaveData.seen_hints = original_hints
-	_remove_file(GAME_SAVE_TEST_PATH)
+	_remove_save_files(GAME_SAVE_TEST_PATH)
 
 
 func _test_main_menu() -> void:
@@ -1715,31 +1819,101 @@ func _test_main_menu() -> void:
 	SceneTransition._transitioning = false
 	SceneTransition.transition_failed.disconnect(failure_handler)
 
-	# Painel de meta-jogo (loja/missões/estatísticas/configurações) do menu.
+	# Painel de meta-jogo (loja/missões/estatísticas/configurações) do menu,
+	# com ações reais nos botões usando um save temporário.
+	var meta_original_path := SaveData.save_path
+	var meta_snapshot := _snapshot_save_state()
+	SaveData.save_path = SAVE_TEST_PATH
+	_remove_save_files(SAVE_TEST_PATH)
+	SaveData.reset_all_progress()
+
 	menu.meta_menu.open_mode(MetaMenu.MODE_STATS)
 	_check(
-		menu.meta_menu.visible and menu.meta_menu.get("_content_label").text.contains("Partidas"),
+		menu.meta_menu.visible and menu.meta_menu.get_content_text().contains("Partidas"),
 		"painel de estatísticas abre com o resumo"
 	)
+	# Resgate real de missão diária pelo botão do painel.
+	var daily_missions := SaveData.get_daily_missions()
+	var first_daily: Dictionary = daily_missions[0]
+	SaveData.mission_progress[String(first_daily.metric)] = int(first_daily.target)
+	menu.meta_menu.open_mode(MetaMenu.MODE_MISSIONS)
+	var claim_button: Button = menu.meta_menu.find_action_button("Resgatar:")
+	_check(claim_button != null, "botão de resgate da missão diária disponível")
+	if claim_button != null:
+		claim_button.pressed.emit()
+	_check(
+		SaveData.wallet_coins == int(first_daily.reward),
+		"resgatar missão pelo botão credita a recompensa"
+	)
+
 	menu.meta_menu.open_mode(MetaMenu.MODE_SHOP)
 	var shop_buttons_text := ""
-	for action_child in menu.meta_menu.get("_actions_box").get_children():
+	for action_child in menu.meta_menu.get_action_buttons():
 		shop_buttons_text += String(action_child.text) + " "
 	_check(shop_buttons_text.contains("Clássico"), "loja lista as skins")
 	menu.meta_menu.open_mode(MetaMenu.MODE_SETTINGS)
 	_check(
-		menu.meta_menu.get("_content_label").text.contains("Som"),
+		menu.meta_menu.get_content_text().contains("Som"),
 		"configurações mostram os toggles de áudio"
 	)
-	var wallet_snapshot := SaveData.wallet_coins
-	var high_snapshot := SaveData.high_score
+
+	# Compra real pelo botão da loja (skin Verde por 150 moedas).
+	SaveData.wallet_coins = 200
+	menu.meta_menu.open_mode(MetaMenu.MODE_SHOP)
+	var buy_green: Button = menu.meta_menu.find_action_button("Verde")
+	_check(buy_green != null, "botão de compra da skin Verde disponível")
+	if buy_green != null:
+		buy_green.pressed.emit()
+	_check(
+		SaveData.has_skin(SkinCatalog.SKIN_GREEN)
+		and SaveData.get_equipped_skin() == SkinCatalog.SKIN_GREEN
+		and SaveData.wallet_coins == 50,
+		"comprar skin pelo botão debita moedas e equipa"
+	)
+	_check(
+		menu.runner.modulate.is_equal_approx(SkinCatalog.skin_color(SkinCatalog.SKIN_GREEN)),
+		"skin comprada é aplicada ao personagem do menu"
+	)
+	var equip_classic: Button = menu.meta_menu.find_action_button("Equipar Clássico")
+	if equip_classic != null:
+		equip_classic.pressed.emit()
+	_check(SaveData.get_equipped_skin() == SkinCatalog.SKIN_CLASSIC, "botão Equipar troca a skin equipada")
+
+	# Toggle de som propaga para o AudioManager via sinal do SaveData.
+	menu.meta_menu.open_mode(MetaMenu.MODE_SETTINGS)
+	var sfx_button: Button = menu.meta_menu.find_action_button("Som:")
+	var sfx_before := SaveData.sfx_enabled
+	if sfx_button != null:
+		sfx_button.pressed.emit()
+	_check(
+		SaveData.sfx_enabled != sfx_before and AudioManager.is_sfx_enabled() == SaveData.sfx_enabled,
+		"toggle de som persiste e sincroniza o AudioManager"
+	)
+
+	# Reset exige confirmação em dois toques.
+	var reset_button: Button = menu.meta_menu.find_action_button("Apagar todo o progresso")
+	_check(reset_button != null, "botão de apagar progresso presente")
+	if reset_button != null:
+		reset_button.pressed.emit()
+	_check(SaveData.wallet_coins == 50, "primeiro toque não apaga o progresso")
+	var confirm_button: Button = menu.meta_menu.find_action_button("Confirmar apagar tudo?")
+	_check(confirm_button != null, "segundo toque pede confirmação explícita")
+	if confirm_button != null:
+		confirm_button.pressed.emit()
+	_check(
+		SaveData.wallet_coins == 0 and SaveData.high_score == 0 and SaveData.owned_skins.size() == 1,
+		"confirmar apaga o progresso"
+	)
+
 	SaveData.wallet_coins = 77
 	SaveData.high_score = 4321
 	menu.meta_menu.close_panel()
 	_check(not menu.meta_menu.visible, "painel de meta fecha")
 	_check(menu.wallet_label.text.contains("000077"), "fechar o painel atualiza a carteira do menu")
 	_check(menu.high_score_label.text.contains("004321"), "fechar o painel atualiza o recorde do menu")
-	SaveData.wallet_coins = wallet_snapshot
-	SaveData.high_score = high_snapshot
+
+	SaveData.save_path = meta_original_path
+	_restore_save_state(meta_snapshot)
+	_remove_save_files(SAVE_TEST_PATH)
 	menu.queue_free()
 	await get_tree().process_frame

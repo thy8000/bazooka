@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dhpy0ndnyrg7p"
-path="res://.godot/imported/plants.png-e2d2e44dc2f33a22234a35025e8d24fb.ctex"
+path.s3tc="res://.godot/imported/plants.png-e2d2e44dc2f33a22234a35025e8d24fb.s3tc.ctex"
+path.etc2="res://.godot/imported/plants.png-e2d2e44dc2f33a22234a35025e8d24fb.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/sprites/background/plants.png"
-dest_files=["res://.godot/imported/plants.png-e2d2e44dc2f33a22234a35025e8d24fb.ctex"]
+dest_files=["res://.godot/imported/plants.png-e2d2e44dc2f33a22234a35025e8d24fb.s3tc.ctex", "res://.godot/imported/plants.png-e2d2e44dc2f33a22234a35025e8d24fb.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

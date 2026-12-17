@@ -36,8 +36,17 @@ Toda a lógica de layout usa o tamanho real do viewport (`get_visible_rect().siz
 | Arquivo | Responsabilidade |
 |---------|------------------|
 | `scenes/main_menu.tscn` + `scripts/ui/main_menu.gd` | Menu com cenário em paralaxe, personagem correndo, recorde e botão de início. |
-| `scenes/game.tscn` + `scripts/game/game.gd` | Orquestra a partida: layout responsivo, teclado, pontuação, pausa, tutorial, quase colisão, feedback de impacto, Game Over e transições de cena (gestos delegados ao `SwipeDetector`). |
+| `scenes/game.tscn` + `scripts/game/game.gd` | Mediador da partida: layout, entrada, pontuação/HUD, pausa, tutorial, passagem (bônus), feedback, Game Over e transições; delega power-ups a `PowerUpSystem`, dicas a `TutorialCoach`, liquidação a `RunResultFlow` e gestos a `SwipeDetector`/`InputBindings`. |
+| `scripts/game/powerup_system.gd` | Timers e efeitos de escudo/bazooka/ímã, foguetes (`Projectile`) e magnetismo; emite sinais de ativação/explosão para o `Game`. |
+| `scripts/game/tutorial_coach.gd` | Regras puras das dicas contextuais (pulo/escorregão/dash) por tipo de obstáculo e tempo de jogo. |
+| `scripts/game/run_result_flow.gd` | Ponto único de liquidação do fim de corrida (`SaveData.finish_run`: recorde + estatísticas em um único save). |
+| `scripts/game/score_counter.gd` | Contador puro de distância/bônus/pontuação usado pelo `ObstacleSpawner` (propriedades `distance`/`bonus_score` mantidas como fachada). |
+| `scripts/game/collectible.gd` | Base de coletáveis (movimento, despawn, congelamento e contato com jogador); `Coin` e `PowerUp` herdam dela. |
 | `scripts/input/swipe_detector.gd` | Reconhecedor puro de swipe (toque/mouse), sem dependência de cena; testável isoladamente. |
+| `scripts/core/input_bindings.gd` | Mapeamento único das teclas de teclado (pular, escorregar, pausar) compartilhado por `Game` e `PauseMenu`. |
+| `scripts/core/mission_rules.gd` | Regras puras das missões diárias: catálogo, sorteio determinístico por data e definições. |
+| `scripts/core/medal_rules.gd` | Regras puras das medalhas por pontuação (Bronze→Diamante). |
+| `scripts/core/stats_rules.gd` | Regras puras de estatísticas: conversão 20 px = 1 m e manutenção do top 5. |
 | `scripts/core/obstacle_types.gd` | Identificadores canônicos dos tipos de obstáculo e agrupamentos (duplos, sequências do chão, todos). |
 | `scenes/prefabs/player.tscn` + `scripts/player/player.gd` | `CharacterBody2D` com máquina de estados simples (correndo, no ar, escorregando), sinais de ação (`jumped`, `landed`, `slide_started`, `dash_started`) e helper `get_hit_rect()`. |
 | `scripts/player/player_fx.gd` | Nó filho do jogador com partículas de poeira (pulo, pouso, escorregão, dash e trilha de corrida). |
@@ -47,15 +56,15 @@ Toda a lógica de layout usa o tamanho real do viewport (`get_visible_rect().siz
 | `scripts/game/obstacle_spawner.gd` | Velocidade progressiva, pontuação por distância + bônus, desbloqueio e pesos dos obstáculos, intervalos aleatórios; padrões de moedas por onda e timer de power-ups. |
 | `scripts/game/coin.gd` + `scenes/prefabs/coin.tscn` | Moeda coletável (`Area2D`, disco dourado desenhado em código, giro por `_draw`). |
 | `scripts/game/power_up.gd` + `scenes/prefabs/power_up.tscn` | Power-up coletável (escudo/bazooka/ímã, ícones placeholder por `_draw`). |
-| `scripts/game/projectile.gd` | Foguete da bazooka (visual por `_draw`; colisão retangular gerenciada pelo `Game`). |
+| `scripts/game/projectile.gd` | Foguete da bazooka (visual por `_draw`; colisão retangular gerenciada pelo `PowerUpSystem`). |
 | `scripts/core/skin_catalog.gd` | Catálogo de skins (nome, preço e paleta `Color` por ID) em fonte única. |
 | `scripts/ui/meta_menu.gd` | Painel de meta-jogo do menu (loja, missões, estatísticas, configurações), montado em código. |
 | `scenes/prefabs/scrolling_background.tscn` + `scripts/world/scrolling_background.gd` | Cria e rola as camadas do cenário em dois `CanvasLayer`s (trás e frente do gameplay). |
 | `scenes/ui/hud.tscn` + `scripts/ui/hud.gd` | Pontuação, recorde, botão de pausa, dicas contextuais e aviso de bônus. |
 | `scenes/ui/pause_menu.tscn` + `scripts/ui/pause_menu.gd` | Painel de pausa (Continuar, Reiniciar, Menu) com `PROCESS_MODE_ALWAYS`. |
 | `scenes/ui/game_over.tscn` + `scripts/ui/game_over.gd` | Painel de fim de jogo com pontuação, recorde, "Novo recorde!", botões e fade-in. |
-| `scripts/autoload/save_data.gd` | Carrega/salva recorde e dicas de tutorial vistas com `ConfigFile` em `user://save.cfg`. |
-| `scripts/autoload/audio_manager.gd` | Pool de SFX, música com fade-in/loop e som de clique dos botões. |
+| `scripts/autoload/save_data.gd` | Fachada persistente (recorde, dicas, economia, estatísticas, skins, settings, missões e medalhas) com `ConfigFile` em `user://save.cfg`, escrita atômica, backup `.bak` e recuperação `.tmp`; regras puras em `MissionRules`/`MedalRules`/`StatsRules`/`SkinCatalog`. |
+| `scripts/autoload/audio_manager.gd` | Pool de SFX, música com fade-in/loop, clique de botões e sincronização de settings via sinal `settings_changed` do `SaveData`. |
 | `scripts/autoload/scene_transition.gd` | Fade escuro entre cenas (troca e reload) com bloqueio de cliques e sinal de falha. |
 | `scripts/core/game_config.gd` | Constantes centralizadas de layout, cenas, cor do céu e helpers (`ground_y_for`, `player_x_for`, `format_score`). |
 
@@ -175,7 +184,7 @@ Além da velocidade, a partir de `90 s` (`OVERTIME_START`):
   - **Ímã** (8 s): moedas a até 260 px são puxadas (`move_toward`, 900 px/s) ao centro do jogador.
 - **Missões/medalhas:** 4 missões definidas em `SaveData.MISSION_DEFS`; 3 por dia sorteadas deterministicamente pela data do sistema (`Time.get_date_string_from_system` → `hash`), com virada de dia zerando progresso/resgates. Medalhas Bronze/Prata/Ouro/Diamante a partir de 500/1500/3000/6000 pontos, exibidas no Game Over (`GameOver.medals_label`) e persistidas como desbloqueadas.
 - **Skins/loja:** `SkinCatalog` define nome/preço/paleta; compra debita a carteira, já equipa, e a paleta é aplicada via `sprite.modulate` (`Player.apply_skin`, runner do menu).
-- **Meta-jogo:** `MetaMenu` (montado em código na cena do menu) abre LOJA/MISSÕES/ESTATÍSTICAS/CONFIGURAÇÕES; configurações de som/música/vibração persistem no `SaveData` e são aplicadas na hora (`AudioManager.set_sfx_enabled/set_music_enabled`, guarda em `Game._vibrate`). Idioma PT/EN/ES segue pendente (exige `TranslationServer` em todas as telas).
+- **Meta-jogo:** `MetaMenu` (montado em código na cena do menu) abre LOJA/MISSÕES/ESTATÍSTICAS/CONFIGURAÇÕES e apenas renderiza/consulta o domínio (`SaveData.get_skin_shop_status`, `get_daily_missions`, `StatsRules`, `MedalRules`). Configurações de som/música/vibração persistem no `SaveData`; `AudioManager` escuta `settings_changed` (sem sincronização manual pela UI) e `Game._vibrate` respeita a vibração. O reset de progresso exige confirmação em dois toques. Idioma PT/EN/ES segue pendente (exige `TranslationServer` em todas as telas).
 
 ### Persistência
 
@@ -190,17 +199,17 @@ Além da velocidade, a partir de `90 s` (`OVERTIME_START`):
 - `[missions] day`, `progress_<id>`, `claimed_<id>`: missões diárias com virada automática de dia.
 - `[medals] unlocked`: medalhas já alcançadas (IDs validados contra a tabela).
 
-O caminho fica em uma variável (`save_path`) para permitir testes com arquivos temporários sem tocar no save real. A gravação é atômica (`.tmp` + rename), preservando as duas seções. Saves antigos sem a seção `[tutorial]` continuam válidos. Falhas de leitura/escrita não interrompem o jogo (apenas aviso no log). O save é texto claro editável por desenho (jogo offline): a validação é sanidade contra corrupção, não integridade — nunca usá-lo como fonte autoritativa de placar online/economia sem validação no servidor.
+O caminho fica em uma variável (`save_path`) para permitir testes com arquivos temporários sem tocar no save real. A gravação é atômica (`.tmp` + rename; no fallback direto o `.tmp` só é apagado se a gravação direta funcionar) e mantém um backup `.bak` do último save válido; a leitura tenta principal → `.bak` → `.tmp`, rejeita arquivo acima de 256 KB e limita a quantidade de itens lidos em arrays. O fim de corrida é liquidado em um único save (`SaveData.finish_run` via `RunResultFlow`). Saves antigos (seções ausentes, ID antigo de skin `"classic"`, etc.) continuam válidos; o resgate de missão só aceita as 3 sorteadas do dia. O save é texto claro editável por desenho (jogo offline): a validação é sanidade contra corrupção, não integridade — nunca usá-lo como fonte autoritativa de placar online/economia sem validação no servidor.
 
 ### Testes
 
-`tests/smoke_test.gd` é uma cena headless que valida 411 verificações:
+`tests/smoke_test.gd` é uma cena headless que valida 430 verificações (além dos testes de estresse abaixo):
 
-- `SaveData`: novo recorde, empate/valor menor, persistência e recarga, rejeição de negativo, limite de sanidade, escrita atômica sem `.tmp` residual, tratamento de saves com tipo inválido, `NaN`, infinito, valor gigante e arquivo corrompido; dicas de tutorial (marcar, persistir, recarregar, ID desconhecido e valor inválido); Sprint 2 — `record_run` (carteira/stats/top 5/medalhas), missões (progresso, completar, resgatar uma vez, 3/dia, virada do dia), loja/skins (recusa sem saldo, compra+equipa, persistência) e reset total.
-- `AudioManager` (config.): toggles de SFX/música desligam, religar retoma a faixa pedida.
+- `SaveData`: novo recorde, empate/valor menor, persistência e recarga, rejeição de negativo, limite de sanidade, escrita atômica sem `.tmp` residual, tratamento de saves com tipo inválido, `NaN`, infinito, valor gigante e arquivo corrompido, recuperação de `.tmp` e `.bak`; dicas de tutorial (marcar, persistir, recarregar, ID desconhecido e valor inválido); Sprint 2 — `record_run` (carteira/stats/top 5/medalhas), `finish_run` (liquidação única), missões (progresso, completar, resgatar uma vez, 3/dia via `MissionRules`, recusa de missão fora do dia, virada de dia com data injetada), loja/skins (recusa sem saldo, compra+equipa, persistência, IDs canônicos/migração) e reset total.
+- `AudioManager` (config.): toggles de SFX/música desligam, religar retoma a faixa pedida, e settings do `SaveData` propagam via `settings_changed`.
 - `SwipeDetector`: estado inativo/ativo, um ponteiro por vez, limiar mínimo, direção vertical/horizontal, uma ação por toque, soltura sem drag, cancelamento e ID de mouse.
 - `PassBonus`: folga vertical (separado/simétrico/sobreposição) e faixas de bônus nas bordas (limite/apertado/seguro, quase colisão do escorregão, folga zero/infinita) sem instanciar a cena.
-- `AudioManager`: todos os SFX e músicas carregados, loop da música, play/stop, troca de faixa, repetição sem reiniciar, efeito inexistente ignorado, pool de tamanho fixo, volumes-base originais (`-4 dB`/`-12 dB`) e níveis de RMS dos 10 WAVs (0,15 padrão, 0,11 para clique/quase e 0,06 para dash, sem saturação).
+- `AudioManager`: todos os SFX e músicas carregados, loop da música, play/stop, troca de faixa, repetição sem reiniciar, efeito inexistente ignorado, pool de tamanho fixo, volumes-base originais (`-4 dB`/`-12 dB`) e níveis de RMS dos 15 WAVs (0,15 padrão, 0,11 para clique/moeda/quase e 0,06 para dash, sem saturação).
 - `Player`: pulo, bloqueio de pulo duplo, altura mínima, pouso, escorregão e troca de hitbox, `get_hit_rect()`, sinal de dash aéreo, queda acelerada, teto do dash aéreo repetido, preservação da altura ao mudar a linha do chão, `freeze()` e presença do `Fx`.
 - `Obstacle`: tipos, visuais, animações, `get_hit_rects()` (1 ou 2 hitboxes), geometria que garante que escorregar passa sob o pendurado, ficar em pé colide, o pulo cobre os tanques e a hitbox da corda derruba o jogador (teste funcional de colisão só com a corda).
 - `ScrollingBackground`: 6 camadas, primeiro plano mais rápido que o gameplay e ordem de `z_index` preservada mesmo com cópias extras na tela e após rolagem.
@@ -208,10 +217,10 @@ O caminho fica em uma variável (`save_path`) para permitir testes com arquivos 
 - `PlayerFx`: rajada e trilha de poeira criadas, trilha emitindo no chão e rajada disparando no pulo.
 - `Padrões de moedas` (cobertura adicionada no ajuste pós-Sprint 2): altura/curvatura do arco por velocidade, padrão do pendurado centrado e na linha baixa (≤ 53 px), arco centrado no obstáculo, moedas neutras no meio do intervalo, coleta física real das 5 moedas no pulo a 420 e 1236 px/s, rasteira sob o pendurado e moedas neutras correndo.
 - `ObstacleSpawner`: `stop()` também congela moedas e power-ups; velocidade, pontuação, bônus, limites, primeiros obstáculos, desbloqueios, pesos, aumento contínuo da velocidade sem teto com aceleração de 5 px/s² após 3 min (inclusive após horas de jogo), intervalos da dificuldade máxima, prorrogação após 1 min 30 s (aceleração maior, intervalos mais curtos, chances de 50%/75%/100% para duplos e sequências, duplos no chão espaçados para exigir dash-cancel + novo pulo, sequências cima ↔ baixo e cadência de geração), e `stop()` (incluindo pausa do processamento dos obstáculos).
-- Integração da `game.tscn`: estado inicial, HUD, dicas e bônus, pausa pelo botão/`Esc`/Continuar e retomada, guarda de `resume()` durante a saída, reset de toque e pausa automática ao perder foco, tutorial contextual persistido, bônus de pulo nas três faixas (usando a menor folga durante a sobreposição, uma vez por obstáculo, com bônus e aviso), fallback de passagem não amostrada, quase colisão de escorregão (uma vez por obstáculo), tunneling a 10.000 px/s (hit varrido único), coleta de moeda (+HUD), escudo absorvendo golpe + invulnerabilidade expirando, foguete da bazooka destruindo obstáculo (+bônus), ímã aproximando moeda, colisão → Game Over (tremor, parada da música e do cenário — congelado após 10 frames, moedas creditadas, corrida nas estatísticas/top 5, medalha conforme a faixa, pontuação final no HUD e no painel, recorde salvo e persistido).
-- Integração do menu principal: árvore despausada, menu compacto dentro dos 720 px lógicos (654 px, dica de teclado oculta em touch), personagem correndo, botão JOGAR, música do menu, camada de transição ociosa, caminho inválido emitindo `transition_failed` sem travar e pedido duplicado durante transição ignorado (a troca válida é validada fora da suíte, pois substituiria a cena de testes); painéis de estatísticas/loja/configurações abrem com conteúdo, fecham, e a carteira aparece no menu.
+- Integração da `game.tscn`: estado inicial, HUD, dicas e bônus, pausa pelo botão/`Esc`/Continuar e retomada, guarda de `resume()` durante a saída, reset de toque e pausa automática ao perder foco, tutorial contextual persistido via `TutorialCoach`, bônus de pulo nas três faixas (usando a menor folga durante a sobreposição, uma vez por obstáculo, com bônus e aviso), fallback de passagem não amostrada, quase colisão de escorregão (uma vez por obstáculo), tunneling a 10.000 px/s (hit varrido único), coleta de moeda (+HUD), coleta física de `PowerUp` pelo `Area2D`, escudo absorvendo golpe + invulnerabilidade expirando, foguete da bazooka destruindo obstáculo (+bônus via `PowerUpSystem`), ímã aproximando moeda, colisão → Game Over (tremor, parada da música e do cenário — congelado após 10 frames, moedas creditadas, corrida nas estatísticas/top 5, medalha conforme a faixa, pontuação final no HUD e no painel, recorde salvo e persistido).
+- Integração do menu principal: árvore despausada, menu compacto dentro dos 720 px lógicos (654 px, dica de teclado oculta em touch), personagem correndo, botão JOGAR, música do menu, camada de transição ociosa, caminho inválido emitindo `transition_failed` sem travar e pedido duplicado durante transição ignorado (a troca válida é validada fora da suíte, pois substituiria a cena de testes); painéis de estatísticas/loja/missões/configurações abrem com conteúdo, botões reais de comprar/equipar/resgatar/toggle/reset funcionam, reset exige confirmação em dois toques, toggles sincronizam o `AudioManager`, e a carteira/recorde atualizam no menu ao fechar.
 
-`tests/stress_test.gd` simula 10 minutos na prorrogação completa (36.000 passos de física, 398 ondas) e verifica que o número de obstáculos vivos fica limitado (máximo observado: 7), que todos são liberados após sair da tela e que velocidade/pontuação evoluem corretamente.
+`tests/stress_test.gd` simula 10 minutos na prorrogação completa (36.000 passos de física, ~404 ondas) com obstáculos, moedas, power-ups, bazooka/ímã e foguetes: limita nós vivos por tipo e no total (máx. observado ~37: 4 obstáculos, 35 moedas, 1 power-up, 3 foguetes), verifica ausência de acúmulo de nós órfãos, liberação total após sair da tela e evolução de velocidade/pontuação (14 verificações).
 
 ## Decisões que facilitam as próximas etapas
 
@@ -220,7 +229,7 @@ O caminho fica em uma variável (`save_path`) para permitir testes com arquivos 
 - **Áudio:** `AudioManager` concentra todo o áudio; o gameplay só chama `play_sfx(&"nome")` e `play_music(&"faixa")`. Novos sons exigem apenas registrar o nome em `SFX_TRACKS`/`MUSIC_TRACKS` e adicionar o WAV em `assets/audio/`. A arte/sons provisórios podem ser trocados sem tocar no código.
 - **Moedas/skins/loja:** `SaveData` pode ganhar novas seções no mesmo `ConfigFile`; o spawner já centraliza a geração procedural. O padrão de `mark_hint_seen`/`has_seen_hint` mostra como persistir flags validadas.
 - **Feedback reutilizável:** `PlayerFx` escuta sinais do `Player`; novos efeitos (ex.: escudo, bazooka) podem seguir o mesmo padrão de sinais, e `HUD.show_bonus`/`show_hint` já servem para avisos de power-ups e missões.
-- **Exportação:** ainda não há `export_presets.cfg` nem templates Android/iOS configurados nesta máquina; isso entra na Sprint 3 (ver `docs/plano-sprints.md`).
+- **Exportação:** há um preset Android **local** em `export_presets.cfg` (ignorado pelo `.gitignore`, junto com `build/`) que gera `build/bazooka-debug.apk` com SDK/templates já instalados; o build release/AAB assinado, ícone adaptativo, safe areas e ficha da Play Store seguem na Sprint 3 (ver `docs/plano-sprints.md`).
 
 ## Limitações conhecidas do protótipo
 
@@ -230,7 +239,8 @@ O caminho fica em uma variável (`save_path`) para permitir testes com arquivos 
 - O recorde é único e local; não há perfis ou sincronização.
 - Em telas muito largas (aspecto maior que ~21:9), o cenário continua cobrindo o viewport, mas o balanceamento não foi ajustado especificamente para esse formato.
 - O tremor de tela desloca apenas a camada de gameplay (jogador/obstáculos); o cenário em `CanvasLayer` permanece fixo.
-- Alocações por tick de física (`get_children()` em Game/Spawner e `Array[Rect2]` por obstáculo) e instanciação de obstáculo/`RectangleShape2D` por spawn seguem sem pooling/cache: o custo absoluto é baixo (máx. 7 obstáculos vivos no stress), mas o impacto em aparelho não foi medido — otimizar somente após profiling Android.
-- Os `StyleBox` de painel/botões estão duplicados entre `pause_menu.tscn`, `game_over.tscn` e `main_menu.tscn`; extrair um `Theme` compartilhado exige validação visual no editor ainda não feita.
+- Alocações por tick de física remanescentes (`get_children()` em Game/Spawner e arrays de retângulos por obstáculo) não causam problema nos limites atuais (stress com máx. ~37 nós vivos), mas o impacto real em frame time/GPU só pode ser confirmado com profiling em Android físico; já foram aplicadas otimizações seguras: shape de obstáculo compartilhado por tipo, varredura sem chamada duplicada, descarte de obstáculos fora da tela à direita, overlays full-screen ocultos quando ociosos, fundos grandes em compressão VRAM ETC2/ASTC e redraw de coletáveis só quando visíveis.
+- Os `StyleBox` de painel/botões continuam duplicados entre `pause_menu.tscn`, `game_over.tscn` e `main_menu.tscn` (o `MetaMenu` já usa fábrica própria no estilo do menu); extrair um `Theme` compartilhado .tres exige validação visual no editor ainda não feita.
+- O `smoke_test` segue em arquivo único com muitos acessos a membros privados (alguns getters públicos foram expostos, como `get_spawn_count`, `get_distance`, `get_content_text`/`get_action_buttons` no `MetaMenu`); dividir em suítes por domínio é dívida de manutenção incremental.
 - Moeda, ícones de power-up e foguete são placeholders desenhados em código (`_draw`) e as skins são paletas `modulate` — aguardando sprites do designer; preços de skins, cadência de power-ups e chance de padrões de moeda ainda não foram balanceados em aparelho.
 - Idioma PT/EN/ES (`TranslationServer`) ainda não implementado: textos seguem hardcoded em PT-BR (pendência registrada no plano de sprints).

@@ -118,7 +118,8 @@ Objetivo: dar progressão e recompensas de longo prazo. Os visuais novos são pl
 | `tools/generate_audio.gd` | Novos SFX: `coin`, `powerup`, `shield`, `shoot`, `explosion` |
 
 ### Validação
-- `tests/smoke_test.tscn`: **411 verificações, 0 falhas**, incluindo menu principal dentro de 720 px, congelamento do cenário/coletáveis no Game Over, save da Sprint 2 (economia/record_run/missões/virada do dia/loja/skin/reset), toggles de áudio, coleta de moeda, padrões de moeda e coleta física no pulo/rasteira/moeda neutra, taxa de spawn pós-1:30 (2–3 inimigos na tela), absorção do escudo, foguete destruindo obstáculo, ímã aproximando moeda, crédito da carteira/top 5 no Game Over e abertura dos painéis do menu.
+- `tests/smoke_test.tscn`: **430 verificações, 0 falhas**, incluindo menu principal dentro de 720 px, congelamento do cenário/coletáveis no Game Over, save da Sprint 2 (economia/record_run/finish_run/missões diárias/virada do dia/loja/skin/reset com confirmação/recuperação de `.tmp` e `.bak`), toggles de áudio sincronizados por sinal, coleta de moeda e de power-up físico, padrões de moeda e coleta física no pulo/rasteira/moeda neutra, taxa de spawn pós-1:30 (2–3 inimigos na tela), absorção do escudo, foguete destruindo obstáculo, ímã aproximando moeda, crédito da carteira/top 5 no Game Over e ações reais dos painéis do menu (comprar, equipar, resgatar, toggle e reset em dois toques).
+- `tests/stress_test.tscn`: **14 verificações, 0 falhas** (10 min com obstáculos, moedas, power-ups, foguetes e ímã; máx. ~37 nós vivos, 0 órfãos).
 - `tests/stress_test.tscn`: sem regressão no limite de nós vivos (spawner sem cenas de moeda/power-up nos testes de stress mantém o comportamento anterior).
 
 ### Pendências
@@ -155,8 +156,15 @@ Objetivo: build Android assinado, loja configurada e monetização opcional.
 
 ---
 
+### Ajustes pós-auditoria das 4 lentes (17/12/2026)
+
+- Extraídos `PowerUpSystem`, `TutorialCoach`, `RunResultFlow`, `ScoreCounter`, `Collectible`, `InputBindings` e regras puras (`MissionRules`, `MedalRules`, `StatsRules`) para reduzir responsabilidades de `Game`/`SaveData`/`ObstacleSpawner`/`MetaMenu`.
+- `SaveData.finish_run` grava recorde + estatísticas em um único save; reset exige confirmação; resgate valida missão do dia; leitura recupera `.bak`/`.tmp`, limita tamanho/entradas; settings sincronizam o `AudioManager` por sinal.
+- Performance: fundos grandes em compressão VRAM, overlays full-screen ocultos quando ociosos, shape de obstáculo compartilhado, redraw de coletáveis só quando visíveis, `stress_test` estendido para cobrir os sistemas da Sprint 2.
+- Limitações assumidas: profiling em Android físico (frame time/GPU) e validação visual das texturas comprimidas ainda pendentes; `smoke_test` segue monolítico; `Theme` compartilhado entre cenas de UI não foi extraído.
+
 ## Próximos passos imediatos
 
-1. Validar a Sprint 1 em aparelho/editor: ouvir os sons, sentir o tremor/partículas e ajustar volumes/constantes.
-2. Designer: briefar sprites da Sprint 2 (moeda, ícone de escudo, bazooka/projétil, ícone de medalha, ícone adaptativo) com dimensões e estilos alinhados aos sprites originais.
-3. Iniciar a Sprint 2 pela economia de moedas (base para loja, missões e recompensas), mantendo o spawner procedural como fonte única de geração.
+1. Validar em aparelho/editor: ouvir sons, sentir tremor/partículas/vibração, conferir texturas comprimidas e rodar o profiling Android (frame time, memória de vídeo, draw calls).
+2. Designer: briefar sprites finais (moeda, ícones de power-up, foguete, medalha, ícone adaptativo) para substituir os placeholders por `_draw` e as skins por paleta.
+3. Iniciar a Sprint 3 pela configuração de release Android (keystore/AAB, ícone adaptativo, safe areas/orientação landscape) e depois Play Console/anúncios/compras.

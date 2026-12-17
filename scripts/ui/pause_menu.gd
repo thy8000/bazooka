@@ -39,6 +39,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_ESCAPE or event.keycode == KEY_P:
+		if InputBindings.is_pause_key(event.keycode):
 			get_viewport().set_input_as_handled()
 			resume_requested.emit()

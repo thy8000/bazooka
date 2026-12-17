@@ -17,6 +17,9 @@ const PLAYER_X_MAX := 260.0
 const SCENE_MAIN_MENU := "res://scenes/main_menu.tscn"
 const SCENE_GAME := "res://scenes/game.tscn"
 
+## Posição X (px) em que obstáculos e coletáveis saem da tela e são liberados.
+const DESPAWN_X := -520.0
+
 ## Cor do céu (também usada para preencher telas mais altas que 16:9).
 const SKY_COLOR := Color(0.717647, 0.905882, 0.901961, 1.0)
 

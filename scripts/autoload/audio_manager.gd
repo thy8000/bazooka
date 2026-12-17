@@ -62,14 +62,35 @@ var _requested_music: StringName = &""
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_playback_enabled = DisplayServer.get_name() != "headless"
-	_sfx_enabled = SaveData.sfx_enabled
-	_music_enabled = SaveData.music_enabled
 	_load_streams()
 	_build_sfx_pool()
 	_music_player = AudioStreamPlayer.new()
 	_music_player.name = "MusicPlayer"
 	_music_player.volume_db = MUSIC_VOLUME_DB
 	add_child(_music_player)
+	# Sincroniza após todos os autoloads estarem prontos (não depende da ordem
+	# em project.godot) e escuta mudanças persistidas no SaveData.
+	_bind_settings.call_deferred()
+
+
+func _bind_settings() -> void:
+	var save_data := get_node_or_null("/root/SaveData")
+	if save_data == null:
+		return
+	_apply_save_settings(save_data)
+	if not save_data.settings_changed.is_connected(_on_save_settings_changed):
+		save_data.settings_changed.connect(_on_save_settings_changed)
+
+
+func _on_save_settings_changed() -> void:
+	var save_data := get_node_or_null("/root/SaveData")
+	if save_data != null:
+		_apply_save_settings(save_data)
+
+
+func _apply_save_settings(save_data: Node) -> void:
+	set_sfx_enabled(bool(save_data.sfx_enabled))
+	set_music_enabled(bool(save_data.music_enabled))
 
 
 func _load_streams() -> void:
@@ -186,13 +207,14 @@ func get_current_music() -> StringName:
 	return _current_music
 
 
-## Liga/desliga os efeitos sonoros (configuração persistida no SaveData).
+## Liga/desliga os efeitos sonoros nesta sessão. A persistência fica no
+## SaveData, que avisa via sinal `settings_changed`.
 func set_sfx_enabled(value: bool) -> void:
 	_sfx_enabled = value
 
 
-## Liga/desliga a música (configuração persistida no SaveData). Ao religar,
-## retoma a última faixa solicitada.
+## Liga/desliga a música nesta sessão. Ao religar, retoma a última faixa
+## solicitada. A persistência fica no SaveData (`settings_changed`).
 func set_music_enabled(value: bool) -> void:
 	_music_enabled = value
 	if value:
@@ -234,3 +256,6 @@ func _exit_tree() -> void:
 	for player in _sfx_pool:
 		player.stop()
 		player.stream = null
+	_sfx_pool.clear()
+	_sfx_streams.clear()
+	_music_streams.clear()
